@@ -1,0 +1,2 @@
+file(GLOB HEADERS "*.h")
+install(FILES ${HEADERS} DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/wownero_cpp/utils)

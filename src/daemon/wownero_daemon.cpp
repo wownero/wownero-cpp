@@ -50,11 +50,11 @@
  * Parts of this file are originally copyright (c) 2012-2013 The Cryptonote developers
  */
 
-#include "monero_daemon.h"
+#include "wownero_daemon.h"
 
 /**
  * Public library intereface.
  */
-namespace monero {
+namespace wownero {
 
 }

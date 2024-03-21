@@ -61,7 +61,7 @@
 /**
  * Public interface for libmonero-cpp library.
  */
-namespace monero {
+namespace wownero {
 
   /**
    * Base struct which can be serialized.
@@ -87,7 +87,7 @@ namespace monero {
   /**
    * Enumerates Monero network types.
    */
-  enum monero_network_type : uint8_t {
+  enum wownero_network_type : uint8_t {
       MAINNET = 0,
       TESTNET,
       STAGENET
@@ -96,7 +96,7 @@ namespace monero {
   /**
    * Models a Monero version.
    */
-  struct monero_version : public serializable_struct {
+  struct wownero_version : public serializable_struct {
     boost::optional<uint32_t> m_number;
     boost::optional<bool> m_is_release;
 
@@ -106,26 +106,26 @@ namespace monero {
   /**
    * Models a connection to a daemon.
    */
-  struct monero_rpc_connection : public serializable_struct {
+  struct wownero_rpc_connection : public serializable_struct {
     boost::optional<std::string> m_uri;
     boost::optional<std::string> m_username;
     boost::optional<std::string> m_password;
 
-    monero_rpc_connection(const std::string& uri = "", const std::string& username = "", const std::string& password = "") : m_uri(uri), m_username(username), m_password(password) {}
+    wownero_rpc_connection(const std::string& uri = "", const std::string& username = "", const std::string& password = "") : m_uri(uri), m_username(username), m_password(password) {}
     rapidjson::Value to_rapidjson_val(rapidjson::Document::AllocatorType& allocator) const;
-    static monero_rpc_connection from_property_tree(const boost::property_tree::ptree& node);
+    static wownero_rpc_connection from_property_tree(const boost::property_tree::ptree& node);
   };
 
   // forward declarations
-  struct monero_tx;
-  struct monero_output;
+  struct wownero_tx;
+  struct wownero_output;
 
   /**
    * Models a Monero block header which contains information about the block.
    *
    * TODO: a header that is transmitted may have fewer fields like cryptonote::block_header; separate?
    */
-  struct monero_block_header : public serializable_struct {
+  struct wownero_block_header : public serializable_struct {
     boost::optional<std::string> m_hash;
     boost::optional<uint64_t> m_height;
     boost::optional<uint64_t> m_timestamp;
@@ -146,31 +146,31 @@ namespace monero {
     boost::optional<std::string> m_pow_hash;
 
     rapidjson::Value to_rapidjson_val(rapidjson::Document::AllocatorType& allocator) const;
-    std::shared_ptr<monero_block_header> copy(const std::shared_ptr<monero_block_header>& src, const std::shared_ptr<monero_block_header>& tgt) const;
-    virtual void merge(const std::shared_ptr<monero_block_header>& self, const std::shared_ptr<monero_block_header>& other);
+    std::shared_ptr<wownero_block_header> copy(const std::shared_ptr<wownero_block_header>& src, const std::shared_ptr<wownero_block_header>& tgt) const;
+    virtual void merge(const std::shared_ptr<wownero_block_header>& self, const std::shared_ptr<wownero_block_header>& other);
   };
 
   /**
    * Models a Monero block in the blockchain.
    */
-  struct monero_block : public monero_block_header {
+  struct wownero_block : public wownero_block_header {
     boost::optional<std::string> m_hex;
-    boost::optional<std::shared_ptr<monero_tx>> m_miner_tx;
-    std::vector<std::shared_ptr<monero_tx>> m_txs;
+    boost::optional<std::shared_ptr<wownero_tx>> m_miner_tx;
+    std::vector<std::shared_ptr<wownero_tx>> m_txs;
     std::vector<std::string> m_tx_hashes;
 
     rapidjson::Value to_rapidjson_val(rapidjson::Document::AllocatorType& allocator) const;
-    std::shared_ptr<monero_block> copy(const std::shared_ptr<monero_block>& src, const std::shared_ptr<monero_block>& tgt) const;
-    void merge(const std::shared_ptr<monero_block_header>& self, const std::shared_ptr<monero_block_header>& other);
-    void merge(const std::shared_ptr<monero_block>& self, const std::shared_ptr<monero_block>& other);
+    std::shared_ptr<wownero_block> copy(const std::shared_ptr<wownero_block>& src, const std::shared_ptr<wownero_block>& tgt) const;
+    void merge(const std::shared_ptr<wownero_block_header>& self, const std::shared_ptr<wownero_block_header>& other);
+    void merge(const std::shared_ptr<wownero_block>& self, const std::shared_ptr<wownero_block>& other);
   };
 
   /**
    * Models a Monero transaction on the blockchain.
    */
-  struct monero_tx : public serializable_struct {
+  struct wownero_tx : public serializable_struct {
     static const std::string DEFAULT_PAYMENT_ID;  // default payment id "0000000000000000"
-    boost::optional<std::shared_ptr<monero_block>> m_block;
+    boost::optional<std::shared_ptr<wownero_block>> m_block;
     boost::optional<std::string> m_hash;
     boost::optional<uint32_t> m_version;
     boost::optional<bool> m_is_miner_tx;
@@ -193,8 +193,8 @@ namespace monero {
     boost::optional<std::string> m_prunable_hash;
     boost::optional<uint64_t> m_size;
     boost::optional<uint64_t> m_weight;
-    std::vector<std::shared_ptr<monero_output>> m_inputs;
-    std::vector<std::shared_ptr<monero_output>> m_outputs;
+    std::vector<std::shared_ptr<wownero_output>> m_inputs;
+    std::vector<std::shared_ptr<wownero_output>> m_outputs;
     std::vector<uint64_t> m_output_indices;
     boost::optional<std::string> m_metadata;
     boost::optional<std::string> m_common_tx_sets;
@@ -210,40 +210,40 @@ namespace monero {
     std::vector<std::string> m_signatures;
 
     rapidjson::Value to_rapidjson_val(rapidjson::Document::AllocatorType& allocator) const;
-    static void from_property_tree(const boost::property_tree::ptree& node, std::shared_ptr<monero_tx> tx);
-    std::shared_ptr<monero_tx> copy(const std::shared_ptr<monero_tx>& src, const std::shared_ptr<monero_tx>& tgt) const;
-    virtual void merge(const std::shared_ptr<monero_tx>& self, const std::shared_ptr<monero_tx>& other);
+    static void from_property_tree(const boost::property_tree::ptree& node, std::shared_ptr<wownero_tx> tx);
+    std::shared_ptr<wownero_tx> copy(const std::shared_ptr<wownero_tx>& src, const std::shared_ptr<wownero_tx>& tgt) const;
+    virtual void merge(const std::shared_ptr<wownero_tx>& self, const std::shared_ptr<wownero_tx>& other);
     boost::optional<uint64_t> get_height() const;
   };
 
   /**
    * Models a Monero key image.
    */
-  struct monero_key_image : public serializable_struct {
+  struct wownero_key_image : public serializable_struct {
     boost::optional<std::string> m_hex;
     boost::optional<std::string> m_signature;
 
     rapidjson::Value to_rapidjson_val(rapidjson::Document::AllocatorType& allocator) const;
-    static void from_property_tree(const boost::property_tree::ptree& node, const std::shared_ptr<monero_key_image>& key_image);
-    static std::vector<std::shared_ptr<monero_key_image>> deserialize_key_images(const std::string& key_images_json);  // TODO: remove this specialty util used once
-    std::shared_ptr<monero_key_image> copy(const std::shared_ptr<monero_key_image>& src, const std::shared_ptr<monero_key_image>& tgt) const;
-    void merge(const std::shared_ptr<monero_key_image>& self, const std::shared_ptr<monero_key_image>& other);
+    static void from_property_tree(const boost::property_tree::ptree& node, const std::shared_ptr<wownero_key_image>& key_image);
+    static std::vector<std::shared_ptr<wownero_key_image>> deserialize_key_images(const std::string& key_images_json);  // TODO: remove this specialty util used once
+    std::shared_ptr<wownero_key_image> copy(const std::shared_ptr<wownero_key_image>& src, const std::shared_ptr<wownero_key_image>& tgt) const;
+    void merge(const std::shared_ptr<wownero_key_image>& self, const std::shared_ptr<wownero_key_image>& other);
   };
 
   /**
    * Models a Monero transaction output.
    */
-  struct monero_output : public serializable_struct {
-    std::shared_ptr<monero_tx> m_tx;
-    boost::optional<std::shared_ptr<monero_key_image>> m_key_image;
+  struct wownero_output : public serializable_struct {
+    std::shared_ptr<wownero_tx> m_tx;
+    boost::optional<std::shared_ptr<wownero_key_image>> m_key_image;
     boost::optional<uint64_t> m_amount;
     boost::optional<uint64_t> m_index;
     std::vector<uint64_t> m_ring_output_indices;
     boost::optional<std::string> m_stealth_public_key;
 
     rapidjson::Value to_rapidjson_val(rapidjson::Document::AllocatorType& allocator) const;
-    static void from_property_tree(const boost::property_tree::ptree& node, const std::shared_ptr<monero_output>& output);
-    std::shared_ptr<monero_output> copy(const std::shared_ptr<monero_output>& src, const std::shared_ptr<monero_output>& tgt) const;
-    virtual void merge(const std::shared_ptr<monero_output>& self, const std::shared_ptr<monero_output>& other);
+    static void from_property_tree(const boost::property_tree::ptree& node, const std::shared_ptr<wownero_output>& output);
+    std::shared_ptr<wownero_output> copy(const std::shared_ptr<wownero_output>& src, const std::shared_ptr<wownero_output>& tgt) const;
+    virtual void merge(const std::shared_ptr<wownero_output>& self, const std::shared_ptr<wownero_output>& other);
   };
 }

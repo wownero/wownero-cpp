@@ -50,7 +50,7 @@
  * Parts of this file are originally copyright (c) 2012-2013 The Cryptonote developers
  */
 
-#include "monero_wallet_full.h"
+#include "wownero_wallet_full.h"
 
 #ifdef WIN32_LEAN_AND_MEAN
 #include <boost/locale.hpp>
@@ -58,7 +58,7 @@
 #include <thread>
 #endif
 
-#include "utils/monero_utils.h"
+#include "utils/wownero_utils.h"
 #include <chrono>
 #include <iostream>
 #include "mnemonics/electrum-words.h"
@@ -71,9 +71,9 @@
 using namespace tools;
 
 /**
- * Implements a monero_wallet.h by wrapping wallet2.h.
+ * Implements a wownero_wallet.h by wrapping wallet2.h.
  */
-namespace monero {
+namespace wownero {
 
   // ------------------------- INITIALIZE CONSTANTS ---------------------------
 
@@ -98,7 +98,7 @@ namespace monero {
    * @param query the query to decontextualize
    * @return a reference to the query for convenience
    */
-  std::shared_ptr<monero_tx_query> decontextualize(std::shared_ptr<monero_tx_query> query) {
+  std::shared_ptr<wownero_tx_query> decontextualize(std::shared_ptr<wownero_tx_query> query) {
     query->m_is_incoming = boost::none;
     query->m_is_outgoing = boost::none;
     query->m_transfer_query = boost::none;
@@ -107,7 +107,7 @@ namespace monero {
     return query;
   }
 
-  bool is_contextual(const monero_transfer_query& query) {
+  bool is_contextual(const wownero_transfer_query& query) {
     if (query.m_tx_query == boost::none) return false;
     if (query.m_tx_query.get()->m_is_incoming != boost::none) return true;    // requires context of all transfers
     if (query.m_tx_query.get()->m_is_outgoing != boost::none) return true;
@@ -116,7 +116,7 @@ namespace monero {
     return false;
   }
 
-  bool is_contextual(const monero_output_query& query) {
+  bool is_contextual(const wownero_output_query& query) {
     if (query.m_tx_query == boost::none) return false;
     if (query.m_tx_query.get()->m_is_incoming != boost::none) return true;    // requires context of all transfers
     if (query.m_tx_query.get()->m_is_outgoing != boost::none) return true;
@@ -129,14 +129,14 @@ namespace monero {
   }
 
   // compute m_num_confirmations TODO monero-project: this logic is based on wallet_rpc_server.cpp `set_confirmations` but it should be encapsulated in wallet2
-  void set_num_confirmations(std::shared_ptr<monero_tx_wallet>& tx, uint64_t blockchain_height) {
-    std::shared_ptr<monero_block>& block = tx->m_block.get();
+  void set_num_confirmations(std::shared_ptr<wownero_tx_wallet>& tx, uint64_t blockchain_height) {
+    std::shared_ptr<wownero_block>& block = tx->m_block.get();
     if (block->m_height.get() >= blockchain_height || (block->m_height.get() == 0 && !tx->m_in_tx_pool.get())) tx->m_num_confirmations = 0;
     else tx->m_num_confirmations = blockchain_height - block->m_height.get();
   }
 
   // compute m_num_suggested_confirmations  TODO monero-project: this logic is based on wallet_rpc_server.cpp `set_confirmations` but it should be encapsulated in wallet2
-  void set_num_suggested_confirmations(std::shared_ptr<monero_incoming_transfer>& incoming_transfer, uint64_t blockchain_height, uint64_t block_reward, uint64_t unlock_time) {
+  void set_num_suggested_confirmations(std::shared_ptr<wownero_incoming_transfer>& incoming_transfer, uint64_t blockchain_height, uint64_t block_reward, uint64_t unlock_time) {
     if (block_reward == 0) incoming_transfer->m_num_suggested_confirmations = 0;
     else incoming_transfer->m_num_suggested_confirmations = (incoming_transfer->m_amount.get() + block_reward - 1) / block_reward;
     if (unlock_time < CRYPTONOTE_MAX_BLOCK_NUMBER) {
@@ -147,22 +147,22 @@ namespace monero {
     }
   }
 
-  std::shared_ptr<monero_tx_wallet> build_tx_with_incoming_transfer(tools::wallet2& m_w2, uint64_t height, const crypto::hash &payment_id, const tools::wallet2::payment_details &pd) {
+  std::shared_ptr<wownero_tx_wallet> build_tx_with_incoming_transfer(tools::wallet2& m_w2, uint64_t height, const crypto::hash &payment_id, const tools::wallet2::payment_details &pd) {
 
     // construct block
-    std::shared_ptr<monero_block> block = std::make_shared<monero_block>();
+    std::shared_ptr<wownero_block> block = std::make_shared<wownero_block>();
     block->m_height = pd.m_block_height;
     block->m_timestamp = pd.m_timestamp;
 
     // construct tx
-    std::shared_ptr<monero_tx_wallet> tx = std::make_shared<monero_tx_wallet>();
+    std::shared_ptr<wownero_tx_wallet> tx = std::make_shared<wownero_tx_wallet>();
     tx->m_block = block;
     block->m_txs.push_back(tx);
     tx->m_hash = epee::string_tools::pod_to_hex(pd.m_tx_hash);
     tx->m_is_incoming = true;
     tx->m_payment_id = epee::string_tools::pod_to_hex(payment_id);
     if (tx->m_payment_id->substr(16).find_first_not_of('0') == std::string::npos) tx->m_payment_id = tx->m_payment_id->substr(0, 16);  // TODO monero-project: this should be part of core wallet
-    if (tx->m_payment_id == monero_tx::DEFAULT_PAYMENT_ID) tx->m_payment_id = boost::none;  // clear default payment id
+    if (tx->m_payment_id == wownero_tx::DEFAULT_PAYMENT_ID) tx->m_payment_id = boost::none;  // clear default payment id
     tx->m_unlock_time = pd.m_unlock_time;
     tx->m_is_locked = !m_w2.is_transfer_unlocked(pd.m_unlock_time, pd.m_block_height);
     tx->m_fee = pd.m_fee;
@@ -178,7 +178,7 @@ namespace monero {
     set_num_confirmations(tx, height);
 
     // construct transfer
-    std::shared_ptr<monero_incoming_transfer> incoming_transfer = std::make_shared<monero_incoming_transfer>();
+    std::shared_ptr<wownero_incoming_transfer> incoming_transfer = std::make_shared<wownero_incoming_transfer>();
     incoming_transfer->m_tx = tx;
     tx->m_incoming_transfers.push_back(incoming_transfer);
     incoming_transfer->m_amount = pd.m_amount;
@@ -191,22 +191,22 @@ namespace monero {
     return tx;
   }
 
-  std::shared_ptr<monero_tx_wallet> build_tx_with_outgoing_transfer(tools::wallet2& m_w2, uint64_t height, const crypto::hash &txid, const tools::wallet2::confirmed_transfer_details &pd) {
+  std::shared_ptr<wownero_tx_wallet> build_tx_with_outgoing_transfer(tools::wallet2& m_w2, uint64_t height, const crypto::hash &txid, const tools::wallet2::confirmed_transfer_details &pd) {
 
     // construct block
-    std::shared_ptr<monero_block> block = std::make_shared<monero_block>();
+    std::shared_ptr<wownero_block> block = std::make_shared<wownero_block>();
     block->m_height = pd.m_block_height;
     block->m_timestamp = pd.m_timestamp;
 
     // construct tx
-    std::shared_ptr<monero_tx_wallet> tx = std::make_shared<monero_tx_wallet>();
+    std::shared_ptr<wownero_tx_wallet> tx = std::make_shared<wownero_tx_wallet>();
     tx->m_block = block;
     block->m_txs.push_back(tx);
     tx->m_hash = epee::string_tools::pod_to_hex(txid);
     tx->m_is_outgoing = true;
     tx->m_payment_id = epee::string_tools::pod_to_hex(pd.m_payment_id);
     if (tx->m_payment_id->substr(16).find_first_not_of('0') == std::string::npos) tx->m_payment_id = tx->m_payment_id->substr(0, 16);  // TODO monero-project: this should be part of core wallet
-    if (tx->m_payment_id == monero_tx::DEFAULT_PAYMENT_ID) tx->m_payment_id = boost::none;  // clear default payment id
+    if (tx->m_payment_id == wownero_tx::DEFAULT_PAYMENT_ID) tx->m_payment_id = boost::none;  // clear default payment id
     tx->m_unlock_time = pd.m_unlock_time;
     tx->m_is_locked = !m_w2.is_transfer_unlocked(pd.m_unlock_time, pd.m_block_height);
     tx->m_fee = pd.m_amount_in - pd.m_amount_out;
@@ -222,7 +222,7 @@ namespace monero {
     set_num_confirmations(tx, height);
 
     // construct transfer
-    std::shared_ptr<monero_outgoing_transfer> outgoing_transfer = std::make_shared<monero_outgoing_transfer>();
+    std::shared_ptr<wownero_outgoing_transfer> outgoing_transfer = std::make_shared<wownero_outgoing_transfer>();
     outgoing_transfer->m_tx = tx;
     tx->m_outgoing_transfer = outgoing_transfer;
     uint64_t change = pd.m_change == (uint64_t)-1 ? 0 : pd.m_change; // change may not be known
@@ -239,7 +239,7 @@ namespace monero {
 
     // initialize destinations
     for (const auto &d: pd.m_dests) {
-      std::shared_ptr<monero_destination> destination = std::make_shared<monero_destination>();
+      std::shared_ptr<wownero_destination> destination = std::make_shared<wownero_destination>();
       destination->m_amount = d.amount;
       destination->m_address = d.address(m_w2.nettype(), pd.m_payment_id);
       outgoing_transfer->m_destinations.push_back(destination);
@@ -249,7 +249,7 @@ namespace monero {
     // TODO monero-project: confirmed tx from/to same account has amount 0 but cached transfer destinations
     if (*outgoing_transfer->m_amount == 0 && !outgoing_transfer->m_destinations.empty()) {
       uint64_t amount = 0;
-      for (const std::shared_ptr<monero_destination>& destination : outgoing_transfer->m_destinations) amount += *destination->m_amount;
+      for (const std::shared_ptr<wownero_destination>& destination : outgoing_transfer->m_destinations) amount += *destination->m_amount;
       outgoing_transfer->m_amount = amount;
     }
 
@@ -257,16 +257,16 @@ namespace monero {
     return tx;
   }
 
-  std::shared_ptr<monero_tx_wallet> build_tx_with_incoming_transfer_unconfirmed(const tools::wallet2& m_w2, uint64_t height, const crypto::hash &payment_id, const tools::wallet2::pool_payment_details &ppd) {
+  std::shared_ptr<wownero_tx_wallet> build_tx_with_incoming_transfer_unconfirmed(const tools::wallet2& m_w2, uint64_t height, const crypto::hash &payment_id, const tools::wallet2::pool_payment_details &ppd) {
 
     // construct tx
     const tools::wallet2::payment_details &pd = ppd.m_pd;
-    std::shared_ptr<monero_tx_wallet> tx = std::make_shared<monero_tx_wallet>();
+    std::shared_ptr<wownero_tx_wallet> tx = std::make_shared<wownero_tx_wallet>();
     tx->m_hash = epee::string_tools::pod_to_hex(pd.m_tx_hash);
     tx->m_is_incoming = true;
     tx->m_payment_id = epee::string_tools::pod_to_hex(payment_id);
     if (tx->m_payment_id->substr(16).find_first_not_of('0') == std::string::npos) tx->m_payment_id = tx->m_payment_id->substr(0, 16);  // TODO monero-project: this should be part of core wallet
-    if (tx->m_payment_id == monero_tx::DEFAULT_PAYMENT_ID) tx->m_payment_id = boost::none;  // clear default payment id
+    if (tx->m_payment_id == wownero_tx::DEFAULT_PAYMENT_ID) tx->m_payment_id = boost::none;  // clear default payment id
     tx->m_unlock_time = pd.m_unlock_time;
     tx->m_is_locked = true;
     tx->m_fee = pd.m_fee;
@@ -282,7 +282,7 @@ namespace monero {
     tx->m_num_confirmations = 0;
 
     // construct transfer
-    std::shared_ptr<monero_incoming_transfer> incoming_transfer = std::make_shared<monero_incoming_transfer>();
+    std::shared_ptr<wownero_incoming_transfer> incoming_transfer = std::make_shared<wownero_incoming_transfer>();
     incoming_transfer->m_tx = tx;
     tx->m_incoming_transfers.push_back(incoming_transfer);
     incoming_transfer->m_amount = pd.m_amount;
@@ -295,16 +295,16 @@ namespace monero {
     return tx;
   }
 
-  std::shared_ptr<monero_tx_wallet> build_tx_with_outgoing_transfer_unconfirmed(const tools::wallet2& m_w2, const crypto::hash &txid, const tools::wallet2::unconfirmed_transfer_details &pd) {
+  std::shared_ptr<wownero_tx_wallet> build_tx_with_outgoing_transfer_unconfirmed(const tools::wallet2& m_w2, const crypto::hash &txid, const tools::wallet2::unconfirmed_transfer_details &pd) {
 
     // construct tx
-    std::shared_ptr<monero_tx_wallet> tx = std::make_shared<monero_tx_wallet>();
+    std::shared_ptr<wownero_tx_wallet> tx = std::make_shared<wownero_tx_wallet>();
     tx->m_is_failed = pd.m_state == tools::wallet2::unconfirmed_transfer_details::failed;
     tx->m_hash = epee::string_tools::pod_to_hex(txid);
     tx->m_is_outgoing = true;
     tx->m_payment_id = epee::string_tools::pod_to_hex(pd.m_payment_id);
     if (tx->m_payment_id->substr(16).find_first_not_of('0') == std::string::npos) tx->m_payment_id = tx->m_payment_id->substr(0, 16);  // TODO monero-project: this should be part of core wallet
-    if (tx->m_payment_id == monero_tx::DEFAULT_PAYMENT_ID) tx->m_payment_id = boost::none;  // clear default payment id
+    if (tx->m_payment_id == wownero_tx::DEFAULT_PAYMENT_ID) tx->m_payment_id = boost::none;  // clear default payment id
     tx->m_unlock_time = pd.m_tx.unlock_time;
     tx->m_is_locked = true;
     tx->m_fee = pd.m_amount_in - pd.m_amount_out;
@@ -319,7 +319,7 @@ namespace monero {
     tx->m_num_confirmations = 0;
 
     // construct transfer
-    std::shared_ptr<monero_outgoing_transfer> outgoing_transfer = std::make_shared<monero_outgoing_transfer>();
+    std::shared_ptr<wownero_outgoing_transfer> outgoing_transfer = std::make_shared<wownero_outgoing_transfer>();
     outgoing_transfer->m_tx = tx;
     tx->m_outgoing_transfer = outgoing_transfer;
     outgoing_transfer->m_amount = pd.m_amount_in - pd.m_change - tx->m_fee.get();
@@ -335,7 +335,7 @@ namespace monero {
 
     // initialize destinations
     for (const auto &d: pd.m_dests) {
-      std::shared_ptr<monero_destination> destination = std::make_shared<monero_destination>();
+      std::shared_ptr<wownero_destination> destination = std::make_shared<wownero_destination>();
       destination->m_amount = d.amount;
       destination->m_address = d.address(m_w2.nettype(), pd.m_payment_id);
       outgoing_transfer->m_destinations.push_back(destination);
@@ -345,7 +345,7 @@ namespace monero {
     // TODO monero-project: confirmed tx from/to same account has amount 0 but cached transfer destinations
     if (*outgoing_transfer->m_amount == 0 && !outgoing_transfer->m_destinations.empty()) {
       uint64_t amount = 0;
-      for (const std::shared_ptr<monero_destination>& destination : outgoing_transfer->m_destinations) amount += *destination->m_amount;
+      for (const std::shared_ptr<wownero_destination>& destination : outgoing_transfer->m_destinations) amount += *destination->m_amount;
       outgoing_transfer->m_amount = amount;
     }
 
@@ -353,14 +353,14 @@ namespace monero {
     return tx;
   }
 
-  std::shared_ptr<monero_tx_wallet> build_tx_with_vout(tools::wallet2& m_w2, const tools::wallet2::transfer_details& td) {
+  std::shared_ptr<wownero_tx_wallet> build_tx_with_vout(tools::wallet2& m_w2, const tools::wallet2::transfer_details& td) {
 
     // construct block
-    std::shared_ptr<monero_block> block = std::make_shared<monero_block>();
+    std::shared_ptr<wownero_block> block = std::make_shared<wownero_block>();
     block->m_height = td.m_block_height;
 
     // construct tx
-    std::shared_ptr<monero_tx_wallet> tx = std::make_shared<monero_tx_wallet>();
+    std::shared_ptr<wownero_tx_wallet> tx = std::make_shared<wownero_tx_wallet>();
     tx->m_block = block;
     block->m_txs.push_back(tx);
     tx->m_hash = epee::string_tools::pod_to_hex(td.m_txid);
@@ -373,7 +373,7 @@ namespace monero {
     tx->m_is_locked = !m_w2.is_transfer_unlocked(td);
 
     // construct output
-    std::shared_ptr<monero_output_wallet> output = std::make_shared<monero_output_wallet>();
+    std::shared_ptr<wownero_output_wallet> output = std::make_shared<wownero_output_wallet>();
     output->m_tx = tx;
     tx->m_outputs.push_back(output);
     output->m_amount = td.amount();
@@ -384,7 +384,7 @@ namespace monero {
     output->m_is_frozen = td.m_frozen;
     output->m_stealth_public_key = epee::string_tools::pod_to_hex(td.get_public_key());
     if (td.m_key_image_known) {
-      output->m_key_image = std::make_shared<monero_key_image>();
+      output->m_key_image = std::make_shared<wownero_key_image>();
       output->m_key_image.get()->m_hex = epee::string_tools::pod_to_hex(td.m_key_image);
     }
 
@@ -399,25 +399,25 @@ namespace monero {
    * @param tx_map maps tx hashes to txs
    * @param block_map maps block heights to blocks
    */
-  void merge_tx(const std::shared_ptr<monero_tx_wallet>& tx, std::map<std::string, std::shared_ptr<monero_tx_wallet>>& tx_map, std::map<uint64_t, std::shared_ptr<monero_block>>& block_map) {
+  void merge_tx(const std::shared_ptr<wownero_tx_wallet>& tx, std::map<std::string, std::shared_ptr<wownero_tx_wallet>>& tx_map, std::map<uint64_t, std::shared_ptr<wownero_block>>& block_map) {
     if (tx->m_hash == boost::none) throw std::runtime_error("Tx hash is not initialized");
 
     // merge tx
-    std::map<std::string, std::shared_ptr<monero_tx_wallet>>::const_iterator tx_iter = tx_map.find(*tx->m_hash);
+    std::map<std::string, std::shared_ptr<wownero_tx_wallet>>::const_iterator tx_iter = tx_map.find(*tx->m_hash);
     if (tx_iter == tx_map.end()) {
       tx_map[*tx->m_hash] = tx; // cache new tx
     } else {
-      std::shared_ptr<monero_tx_wallet>& a_tx = tx_map[*tx->m_hash];
+      std::shared_ptr<wownero_tx_wallet>& a_tx = tx_map[*tx->m_hash];
       a_tx->merge(a_tx, tx); // merge with existing tx
     }
 
     // merge tx's block if confirmed
     if (tx->get_height() != boost::none) {
-      std::map<uint64_t, std::shared_ptr<monero_block>>::const_iterator block_iter = block_map.find(tx->get_height().get());
+      std::map<uint64_t, std::shared_ptr<wownero_block>>::const_iterator block_iter = block_map.find(tx->get_height().get());
       if (block_iter == block_map.end()) {
         block_map[tx->get_height().get()] = tx->m_block.get(); // cache new block
       } else {
-        std::shared_ptr<monero_block>& a_block = block_map[tx->get_height().get()];
+        std::shared_ptr<wownero_block>& a_block = block_map[tx->get_height().get()];
         a_block->merge(a_block, tx->m_block.get()); // merge with existing block
       }
     }
@@ -426,7 +426,7 @@ namespace monero {
   /**
    * Returns true iff tx1's height is known to be less than tx2's height for sorting.
    */
-  bool tx_height_less_than(const std::shared_ptr<monero_tx>& tx1, const std::shared_ptr<monero_tx>& tx2) {
+  bool tx_height_less_than(const std::shared_ptr<wownero_tx>& tx1, const std::shared_ptr<wownero_tx>& tx2) {
     if (tx1->m_block != boost::none && tx2->m_block != boost::none) return tx1->get_height() < tx2->get_height();
     else if (tx1->m_block == boost::none) return false;
     else return true;
@@ -435,7 +435,7 @@ namespace monero {
   /**
    * Returns true iff transfer1 is ordered before transfer2 by ascending account and subaddress indices.
    */
-  bool incoming_transfer_before(const std::shared_ptr<monero_incoming_transfer>& transfer1, const std::shared_ptr<monero_incoming_transfer>& transfer2) {
+  bool incoming_transfer_before(const std::shared_ptr<wownero_incoming_transfer>& transfer1, const std::shared_ptr<wownero_incoming_transfer>& transfer2) {
 
     // compare by height
     if (tx_height_less_than(transfer1->m_tx, transfer2->m_tx)) return true;
@@ -449,10 +449,10 @@ namespace monero {
   /**
    * Returns true iff wallet vout1 is ordered before vout2 by ascending account and subaddress indices then index.
    */
-  bool vout_before(const std::shared_ptr<monero_output>& o1, const std::shared_ptr<monero_output>& o2) {
+  bool vout_before(const std::shared_ptr<wownero_output>& o1, const std::shared_ptr<wownero_output>& o2) {
     if (o1 == o2) return false; // ignore equal references
-    std::shared_ptr<monero_output_wallet> ow1 = std::static_pointer_cast<monero_output_wallet>(o1);
-    std::shared_ptr<monero_output_wallet> ow2 = std::static_pointer_cast<monero_output_wallet>(o2);
+    std::shared_ptr<wownero_output_wallet> ow1 = std::static_pointer_cast<wownero_output_wallet>(o1);
+    std::shared_ptr<wownero_output_wallet> ow2 = std::static_pointer_cast<wownero_output_wallet>(o2);
 
     // compare by height
     if (tx_height_less_than(ow1->m_tx, ow2->m_tx)) return true;
@@ -712,7 +712,7 @@ namespace monero {
      * @param wallet provides context to notify external listeners
      * @param wallet2 provides source notifications which this listener propagates to external listeners
      */
-    wallet2_listener(monero_wallet_full& wallet, tools::wallet2& wallet2) : m_wallet(wallet), m_w2(wallet2) {
+    wallet2_listener(wownero_wallet_full& wallet, tools::wallet2& wallet2) : m_wallet(wallet), m_w2(wallet2) {
       this->m_sync_start_height = boost::none;
       this->m_sync_end_height = boost::none;
       m_prev_balance = wallet.get_balance();
@@ -769,7 +769,7 @@ namespace monero {
       m_notification_pool->submit(&waiter, [this, height]() {
 
         // notify listeners of new block
-        for (monero_wallet_listener* listener : m_wallet.get_listeners()) {
+        for (wownero_wallet_listener* listener : m_wallet.get_listeners()) {
           listener->on_new_block(height);
         }
 
@@ -777,7 +777,7 @@ namespace monero {
         if (height >= *m_sync_end_height) m_sync_end_height = height + 1; // increase end height if necessary
         double percent_done = (double) (height - *m_sync_start_height + 1) / (double) (*m_sync_end_height - *m_sync_start_height);
         std::string message = std::string("Synchronizing");
-        for (monero_wallet_listener* listener : m_wallet.get_listeners()) {
+        for (wownero_wallet_listener* listener : m_wallet.get_listeners()) {
           listener->on_sync_progress(height, *m_sync_start_height, *m_sync_end_height, percent_done, message);
         }
 
@@ -799,11 +799,11 @@ namespace monero {
         try {
 
           // create library tx
-          std::shared_ptr<monero_tx_wallet> tx = std::static_pointer_cast<monero_tx_wallet>(monero_utils::cn_tx_to_tx(cn_tx, true));
+          std::shared_ptr<wownero_tx_wallet> tx = std::static_pointer_cast<wownero_tx_wallet>(wownero_utils::cn_tx_to_tx(cn_tx, true));
           tx->m_hash = epee::string_tools::pod_to_hex(txid);
           tx->m_is_confirmed = false;
           tx->m_is_locked = true;
-          std::shared_ptr<monero_output_wallet> output = std::make_shared<monero_output_wallet>();
+          std::shared_ptr<wownero_output_wallet> output = std::make_shared<wownero_output_wallet>();
           tx->m_outputs.push_back(output);
           output->m_tx = tx;
           output->m_amount = amount;
@@ -811,7 +811,7 @@ namespace monero {
           output->m_subaddress_index = subaddr_index.minor;
 
           // notify listeners of output
-          for (monero_wallet_listener* listener : m_wallet.get_listeners()) {
+          for (wownero_wallet_listener* listener : m_wallet.get_listeners()) {
             listener->on_output_received(*output);
           }
 
@@ -822,7 +822,7 @@ namespace monero {
           m_prev_locked_tx_hashes.insert(tx->m_hash.get());
 
           // free memory
-          monero_utils::free(tx);
+          wownero_utils::free(tx);
         } catch (std::exception& e) {
           std::cout << "Error processing unconfirmed output received: " << std::string(e.what()) << std::endl;
         }
@@ -839,16 +839,16 @@ namespace monero {
         try {
 
           // create native library tx
-          std::shared_ptr<monero_block> block = std::make_shared<monero_block>();
+          std::shared_ptr<wownero_block> block = std::make_shared<wownero_block>();
           block->m_height = height;
-          std::shared_ptr<monero_tx_wallet> tx = std::static_pointer_cast<monero_tx_wallet>(monero_utils::cn_tx_to_tx(cn_tx, true));
+          std::shared_ptr<wownero_tx_wallet> tx = std::static_pointer_cast<wownero_tx_wallet>(wownero_utils::cn_tx_to_tx(cn_tx, true));
           block->m_txs.push_back(tx);
           tx->m_block = block;
           tx->m_hash = epee::string_tools::pod_to_hex(txid);
           tx->m_is_confirmed = true;
           tx->m_is_locked = true;
           tx->m_unlock_time = unlock_time;
-          std::shared_ptr<monero_output_wallet> output = std::make_shared<monero_output_wallet>();
+          std::shared_ptr<wownero_output_wallet> output = std::make_shared<wownero_output_wallet>();
           tx->m_outputs.push_back(output);
           output->m_tx = tx;
           output->m_amount = amount - burnt;
@@ -856,7 +856,7 @@ namespace monero {
           output->m_subaddress_index = subaddr_index.minor;
 
           // notify listeners of output
-          for (monero_wallet_listener* listener : m_wallet.get_listeners()) {
+          for (wownero_wallet_listener* listener : m_wallet.get_listeners()) {
             listener->on_output_received(*output);
           }
 
@@ -864,7 +864,7 @@ namespace monero {
           m_prev_locked_tx_hashes.insert(tx->m_hash.get());
 
           // free memory
-          monero_utils::free(block);
+          wownero_utils::free(block);
         } catch (std::exception& e) {
           std::cout << "Error processing confirmed output received: " << std::string(e.what()) << std::endl;
         }
@@ -882,15 +882,15 @@ namespace monero {
         try {
 
           // create native library tx
-          std::shared_ptr<monero_block> block = std::make_shared<monero_block>();
+          std::shared_ptr<wownero_block> block = std::make_shared<wownero_block>();
           block->m_height = height;
-          std::shared_ptr<monero_tx_wallet> tx = std::static_pointer_cast<monero_tx_wallet>(monero_utils::cn_tx_to_tx(cn_tx_in, true));
+          std::shared_ptr<wownero_tx_wallet> tx = std::static_pointer_cast<wownero_tx_wallet>(wownero_utils::cn_tx_to_tx(cn_tx_in, true));
           block->m_txs.push_back(tx);
           tx->m_block = block;
           tx->m_hash = epee::string_tools::pod_to_hex(txid);
           tx->m_is_confirmed = true;
           tx->m_is_locked = true;
-          std::shared_ptr<monero_output_wallet> output = std::make_shared<monero_output_wallet>();
+          std::shared_ptr<wownero_output_wallet> output = std::make_shared<wownero_output_wallet>();
           tx->m_inputs.push_back(output);
           output->m_tx = tx;
           output->m_amount = amount;
@@ -898,7 +898,7 @@ namespace monero {
           output->m_subaddress_index = subaddr_index.minor;
 
           // notify listeners of output
-          for (monero_wallet_listener* listener : m_wallet.get_listeners()) {
+          for (wownero_wallet_listener* listener : m_wallet.get_listeners()) {
             listener->on_output_spent(*output);
           }
 
@@ -906,7 +906,7 @@ namespace monero {
           m_prev_locked_tx_hashes.insert(tx->m_hash.get());
 
           // free memory
-          monero_utils::free(block);
+          wownero_utils::free(block);
         } catch (std::exception& e) {
           std::cout << "Error processing confirmed output spent: " << std::string(e.what()) << std::endl;
         }
@@ -916,25 +916,25 @@ namespace monero {
 
     void on_spend_tx_hashes(const std::vector<std::string>& tx_hashes) {
       if (m_wallet.get_listeners().empty()) return;
-      monero_tx_query tx_query;
+      wownero_tx_query tx_query;
       tx_query.m_hashes = tx_hashes;
       tx_query.m_include_outputs = true;
       tx_query.m_is_locked = true;
       on_spend_txs(m_wallet.get_txs(tx_query));
     }
 
-    void on_spend_txs(const std::vector<std::shared_ptr<monero_tx_wallet>>& txs) {
+    void on_spend_txs(const std::vector<std::shared_ptr<wownero_tx_wallet>>& txs) {
       if (m_wallet.get_listeners().empty()) return;
       tools::threadpool::waiter waiter(*m_notification_pool);
       m_notification_pool->submit(&waiter, [this, txs]() {
         check_for_changed_balances();
-        for (const std::shared_ptr<monero_tx_wallet>& tx : txs) notify_outputs(tx);
+        for (const std::shared_ptr<wownero_tx_wallet>& tx : txs) notify_outputs(tx);
       });
       waiter.wait();
     }
 
   private:
-    monero_wallet_full& m_wallet; // wallet to provide context for notifications
+    wownero_wallet_full& m_wallet; // wallet to provide context for notifications
     tools::wallet2& m_w2;         // internal wallet implementation to listen to
     boost::optional<uint64_t> m_sync_start_height;
     boost::optional<uint64_t> m_sync_end_height;
@@ -950,7 +950,7 @@ namespace monero {
       if (balance != m_prev_balance || unlocked_balance != m_prev_unlocked_balance) {
         m_prev_balance = balance;
         m_prev_unlocked_balance = unlocked_balance;
-        for (monero_wallet_listener* listener : m_wallet.get_listeners()) {
+        for (wownero_wallet_listener* listener : m_wallet.get_listeners()) {
           listener->on_balances_changed(balance, unlocked_balance);
         }
         return true;
@@ -962,17 +962,17 @@ namespace monero {
     void check_for_changed_unlocked_txs() {
 
       // get confirmed and locked txs
-      monero_tx_query query = monero_tx_query();
+      wownero_tx_query query = wownero_tx_query();
       query.m_is_locked = true;
       query.m_is_confirmed = true;
       query.m_min_height = m_wallet.get_height() - 70; // only monitor recent txs
-      std::vector<std::shared_ptr<monero_tx_wallet>> locked_txs = m_wallet.get_txs(query);
+      std::vector<std::shared_ptr<wownero_tx_wallet>> locked_txs = m_wallet.get_txs(query);
 
       // collect hashes of txs no longer locked
       std::vector<std::string> tx_hashes_no_longer_locked;
       for (const std::string prev_locked_tx_hash : m_prev_locked_tx_hashes) {
         bool found = false;
-        for (const std::shared_ptr<monero_tx_wallet>& locked_tx : locked_txs) {
+        for (const std::shared_ptr<wownero_tx_wallet>& locked_tx : locked_txs) {
           if (locked_tx->m_hash.get() == prev_locked_tx_hash) {
             found = true;
             break;
@@ -982,7 +982,7 @@ namespace monero {
       }
 
       // fetch txs that are no longer locked
-      std::vector<std::shared_ptr<monero_tx_wallet>> txs_no_longer_locked;
+      std::vector<std::shared_ptr<wownero_tx_wallet>> txs_no_longer_locked;
       if (!tx_hashes_no_longer_locked.empty()) {
         query.m_hashes = tx_hashes_no_longer_locked;
         query.m_is_locked = false;
@@ -991,53 +991,53 @@ namespace monero {
       }
 
       // notify listeners of newly unlocked inputs and outputs
-      for (const std::shared_ptr<monero_tx_wallet>& unlocked_tx : txs_no_longer_locked) {
+      for (const std::shared_ptr<wownero_tx_wallet>& unlocked_tx : txs_no_longer_locked) {
         notify_outputs(unlocked_tx);
       }
 
       // re-assign currently locked tx hashes // TODO: needs mutex for thread safety?
       m_prev_locked_tx_hashes.clear();
-      for (const std::shared_ptr<monero_tx_wallet>& locked_tx : locked_txs) {
+      for (const std::shared_ptr<wownero_tx_wallet>& locked_tx : locked_txs) {
         m_prev_locked_tx_hashes.insert(locked_tx->m_hash.get());
       }
 
       // free memory
-      monero_utils::free(locked_txs);
-      monero_utils::free(txs_no_longer_locked);
+      wownero_utils::free(locked_txs);
+      wownero_utils::free(txs_no_longer_locked);
     }
 
-    void notify_outputs(const std::shared_ptr<monero_tx_wallet>& tx) {
+    void notify_outputs(const std::shared_ptr<wownero_tx_wallet>& tx) {
 
       // notify spent outputs
       if (tx->m_outgoing_transfer != boost::none) {
         
         // build dummy input for notification // TODO: this provides one input with outgoing amount like monero-wallet-rpc client, use real inputs instead
-        std::shared_ptr<monero_output_wallet> input = std::make_shared<monero_output_wallet>();
+        std::shared_ptr<wownero_output_wallet> input = std::make_shared<wownero_output_wallet>();
         input->m_amount = tx->m_outgoing_transfer.get()->m_amount.get() + tx->m_fee.get();
         input->m_account_index = tx->m_outgoing_transfer.get()->m_account_index;
         if (tx->m_outgoing_transfer.get()->m_subaddress_indices.size() == 1) input->m_subaddress_index = tx->m_outgoing_transfer.get()->m_subaddress_indices[0]; // initialize if transfer sourced from single subaddress
-        std::shared_ptr<monero_tx_wallet> tx_notify = std::make_shared<monero_tx_wallet>();
+        std::shared_ptr<wownero_tx_wallet> tx_notify = std::make_shared<wownero_tx_wallet>();
         input->m_tx = tx_notify;
         tx_notify->m_inputs.push_back(input);
         tx_notify->m_hash = tx->m_hash;
         tx_notify->m_is_locked = tx->m_is_locked;
         tx_notify->m_unlock_time = tx->m_unlock_time;
         if (tx->m_block != boost::none) {
-          std::shared_ptr<monero_block> block_notify = std::make_shared<monero_block>();
+          std::shared_ptr<wownero_block> block_notify = std::make_shared<wownero_block>();
           tx_notify->m_block = block_notify;
           block_notify->m_height = tx->get_height();
           block_notify->m_txs.push_back(tx_notify);
         }
         
         // notify listeners and free memory
-        for (monero_wallet_listener* listener : m_wallet.get_listeners()) listener->on_output_spent(*input);
-        monero_utils::free(tx_notify);
+        for (wownero_wallet_listener* listener : m_wallet.get_listeners()) listener->on_output_spent(*input);
+        wownero_utils::free(tx_notify);
       }
 
       // notify received outputs
       if (!tx->m_incoming_transfers.empty()) {
-        for (const std::shared_ptr<monero_output_wallet>& output : tx->get_outputs_wallet()) {
-          for (monero_wallet_listener* listener : m_wallet.get_listeners()) listener->on_output_received(*output);
+        for (const std::shared_ptr<wownero_output_wallet>& output : tx->get_outputs_wallet()) {
+          for (wownero_wallet_listener* listener : m_wallet.get_listeners()) listener->on_output_received(*output);
         }
       }
     }
@@ -1045,7 +1045,7 @@ namespace monero {
 
   // --------------------------- STATIC WALLET UTILS --------------------------
 
-  bool monero_wallet_full::wallet_exists(const std::string& path) {
+  bool wownero_wallet_full::wallet_exists(const std::string& path) {
     MTRACE("wallet_exists(" << path << ")");
     bool key_file_exists;
     bool wallet_file_exists;
@@ -1053,9 +1053,9 @@ namespace monero {
     return key_file_exists;
   }
 
-  monero_wallet_full* monero_wallet_full::open_wallet(const std::string& path, const std::string& password, const monero_network_type network_type) {
+  wownero_wallet_full* wownero_wallet_full::open_wallet(const std::string& path, const std::string& password, const wownero_network_type network_type) {
     MTRACE("open_wallet(" << path << ", ***, " << network_type << ")");
-    monero_wallet_full* wallet = new monero_wallet_full();
+    wownero_wallet_full* wallet = new wownero_wallet_full();
     wallet->m_w2 = std::unique_ptr<tools::wallet2>(new tools::wallet2(static_cast<cryptonote::network_type>(network_type), 1, true));
     wallet->m_w2->load(path, password);
     wallet->m_w2->init("");
@@ -1063,9 +1063,9 @@ namespace monero {
     return wallet;
   }
 
-  monero_wallet_full* monero_wallet_full::open_wallet_data(const std::string& password, const monero_network_type network_type, const std::string& keys_data, const std::string& cache_data, const monero_rpc_connection& daemon_connection, std::unique_ptr<epee::net_utils::http::http_client_factory> http_client_factory) {
+  wownero_wallet_full* wownero_wallet_full::open_wallet_data(const std::string& password, const wownero_network_type network_type, const std::string& keys_data, const std::string& cache_data, const wownero_rpc_connection& daemon_connection, std::unique_ptr<epee::net_utils::http::http_client_factory> http_client_factory) {
     MTRACE("open_wallet_data(...)");
-    monero_wallet_full* wallet = new monero_wallet_full();
+    wownero_wallet_full* wallet = new wownero_wallet_full();
     if (http_client_factory == nullptr) wallet->m_w2 = std::unique_ptr<tools::wallet2>(new tools::wallet2(static_cast<cryptonote::network_type>(network_type), 1, true));
     else wallet->m_w2 = std::unique_ptr<tools::wallet2>(new tools::wallet2(static_cast<cryptonote::network_type>(network_type), 1, true, std::move(http_client_factory)));
     wallet->m_w2->load("", password, keys_data, cache_data);
@@ -1075,11 +1075,11 @@ namespace monero {
     return wallet;
   }
 
-  monero_wallet_full* monero_wallet_full::create_wallet(const monero_wallet_config& config, std::unique_ptr<epee::net_utils::http::http_client_factory> http_client_factory) {
+  wownero_wallet_full* wownero_wallet_full::create_wallet(const wownero_wallet_config& config, std::unique_ptr<epee::net_utils::http::http_client_factory> http_client_factory) {
     MTRACE("create_wallet(config)");
 
     // validate and normalize config
-    monero_wallet_config config_normalized = config.copy();
+    wownero_wallet_config config_normalized = config.copy();
     if (config.m_path == boost::none) config_normalized.m_path = std::string("");
     if (config.m_password == boost::none) config_normalized.m_password = std::string("");
     if (config.m_language == boost::none) config_normalized.m_language = std::string("");
@@ -1092,7 +1092,7 @@ namespace monero {
     if (config.m_account_lookahead != boost::none && config.m_subaddress_lookahead == boost::none) throw std::runtime_error("No subaddress lookahead provided with account lookahead");
     if (config.m_account_lookahead == boost::none && config.m_subaddress_lookahead != boost::none) throw std::runtime_error("No account lookahead provided with subaddress lookahead");
     if (config_normalized.m_language.get().empty()) config_normalized.m_language = std::string("English");
-    if (!monero_utils::is_valid_language(config_normalized.m_language.get())) throw std::runtime_error("Unknown language: " + config_normalized.m_language.get());
+    if (!wownero_utils::is_valid_language(config_normalized.m_language.get())) throw std::runtime_error("Unknown language: " + config_normalized.m_language.get());
     if (config.m_network_type == boost::none) throw std::runtime_error("Must provide wallet network type");
 
     // create wallet
@@ -1105,7 +1105,7 @@ namespace monero {
     }
   }
 
-  monero_wallet_full* monero_wallet_full::create_wallet_from_seed(monero_wallet_config& config, std::unique_ptr<epee::net_utils::http::http_client_factory> http_client_factory) {
+  wownero_wallet_full* wownero_wallet_full::create_wallet_from_seed(wownero_wallet_config& config, std::unique_ptr<epee::net_utils::http::http_client_factory> http_client_factory) {
     MTRACE("create_wallet_from_seed(...)");
 
     // normalize config
@@ -1127,7 +1127,7 @@ namespace monero {
     if (!config.m_seed_offset.get().empty()) recovery_key = cryptonote::decrypt_key(recovery_key, config.m_seed_offset.get());
 
     // initialize wallet
-    monero_wallet_full* wallet = new monero_wallet_full();
+    wownero_wallet_full* wallet = new wownero_wallet_full();
     if (http_client_factory == nullptr) wallet->m_w2 = std::unique_ptr<tools::wallet2>(new tools::wallet2(static_cast<cryptonote::network_type>(config.m_network_type.get()), 1, true));
     else wallet->m_w2 = std::unique_ptr<tools::wallet2>(new tools::wallet2(static_cast<cryptonote::network_type>(config.m_network_type.get()), 1, true, std::move(http_client_factory)));
     wallet->set_daemon_connection(config.m_server);
@@ -1159,7 +1159,7 @@ namespace monero {
     return wallet;
   }
 
-  monero_wallet_full* monero_wallet_full::create_wallet_from_keys(monero_wallet_config& config, std::unique_ptr<epee::net_utils::http::http_client_factory> http_client_factory) {
+  wownero_wallet_full* wownero_wallet_full::create_wallet_from_keys(wownero_wallet_config& config, std::unique_ptr<epee::net_utils::http::http_client_factory> http_client_factory) {
     MTRACE("create_wallet_from_keys(...)");
 
     // validate and normalize config
@@ -1213,11 +1213,11 @@ namespace monero {
     }
 
     // validate language
-    if (!monero_utils::is_valid_language(config.m_language.get())) throw std::runtime_error("Unknown language: " + config.m_language.get());
+    if (!wownero_utils::is_valid_language(config.m_language.get())) throw std::runtime_error("Unknown language: " + config.m_language.get());
 
     // initialize wallet
     // TODO: delete wallet pointer if exception
-    monero_wallet_full* wallet = new monero_wallet_full();
+    wownero_wallet_full* wallet = new wownero_wallet_full();
     if (http_client_factory == nullptr) wallet->m_w2 = std::unique_ptr<tools::wallet2>(new tools::wallet2(static_cast<cryptonote::network_type>(config.m_network_type.get()), 1, true));
     else wallet->m_w2 = std::unique_ptr<tools::wallet2>(new tools::wallet2(static_cast<cryptonote::network_type>(config.m_network_type.get()), 1, true, std::move(http_client_factory)));
     if (config.m_account_lookahead != boost::none) wallet->m_w2->set_subaddress_lookahead(config.m_account_lookahead.get(), config.m_subaddress_lookahead.get());
@@ -1227,11 +1227,12 @@ namespace monero {
     wallet->set_daemon_connection(config.m_server);
     wallet->m_w2->set_refresh_from_block_height(config.m_restore_height.get());
     wallet->m_w2->set_seed_language(config.m_language.get());
+    wallet->m_w2->set_trusted_daemon(true);  // @TODO: dont auto-set trusted to true
     wallet->init_common();
     return wallet;
   }
 
-  monero_wallet_full* monero_wallet_full::create_wallet_random(monero_wallet_config& config, std::unique_ptr<epee::net_utils::http::http_client_factory> http_client_factory) {
+  wownero_wallet_full* wownero_wallet_full::create_wallet_random(wownero_wallet_config& config, std::unique_ptr<epee::net_utils::http::http_client_factory> http_client_factory) {
     MTRACE("create_wallet_random(...)");
 
     // validate config
@@ -1239,7 +1240,7 @@ namespace monero {
     if (config.m_restore_height != boost::none) throw std::runtime_error("Cannot specify restore height when creating random wallet");
 
     // initialize wallet
-    monero_wallet_full* wallet = new monero_wallet_full();
+    wownero_wallet_full* wallet = new wownero_wallet_full();
     if (http_client_factory == nullptr) wallet->m_w2 = std::unique_ptr<tools::wallet2>(new tools::wallet2(static_cast<cryptonote::network_type>(config.m_network_type.get()), 1, true));
     else wallet->m_w2 = std::unique_ptr<tools::wallet2>(new tools::wallet2(static_cast<cryptonote::network_type>(config.m_network_type.get()), 1, true, std::move(http_client_factory)));
     wallet->set_daemon_connection(config.m_server);
@@ -1252,7 +1253,7 @@ namespace monero {
     return wallet;
   }
 
-  std::vector<std::string> monero_wallet_full::get_seed_languages() {
+  std::vector<std::string> wownero_wallet_full::get_seed_languages() {
     std::vector<std::string> languages;
     crypto::ElectrumWords::get_language_list(languages, true);
     return languages;
@@ -1260,12 +1261,12 @@ namespace monero {
 
   // ----------------------------- WALLET METHODS -----------------------------
 
-  monero_wallet_full::~monero_wallet_full() {
-    MTRACE("~monero_wallet_full()");
+  wownero_wallet_full::~wownero_wallet_full() {
+    MTRACE("~wownero_wallet_full()");
     close(false);
   }
 
-  void monero_wallet_full::set_daemon_connection(const std::string& uri, const std::string& username, const std::string& password) {
+  void wownero_wallet_full::set_daemon_connection(const std::string& uri, const std::string& username, const std::string& password) {
     MTRACE("set_daemon_connection(" << uri << ", " << username << ", " << "***" << ")");
 
     // prepare uri, login, and is_trusted for wallet2
@@ -1286,19 +1287,19 @@ namespace monero {
     is_connected_to_daemon(); // update m_is_connected cache // TODO: better naming?
   }
 
-  void monero_wallet_full::set_daemon_proxy(const std::string& uri) {
+  void wownero_wallet_full::set_daemon_proxy(const std::string& uri) {
     m_w2->set_proxy(uri);
   }
 
-  void monero_wallet_full::set_daemon_connection(const boost::optional<monero_rpc_connection>& connection) {
+  void wownero_wallet_full::set_daemon_connection(const boost::optional<wownero_rpc_connection>& connection) {
     if (connection == boost::none) set_daemon_connection("");
     else set_daemon_connection(connection->m_uri == boost::none ? "" : connection->m_uri.get(), connection->m_username == boost::none ? "" : connection->m_username.get(), connection->m_password == boost::none ? "" : connection->m_password.get());
   }
 
-  boost::optional<monero_rpc_connection> monero_wallet_full::get_daemon_connection() const {
-    MTRACE("monero_wallet_full::get_daemon_connection()");
+  boost::optional<wownero_rpc_connection> wownero_wallet_full::get_daemon_connection() const {
+    MTRACE("wownero_wallet_full::get_daemon_connection()");
     if (m_w2->get_daemon_address().empty()) return boost::none;
-    boost::optional<monero_rpc_connection> connection = monero_rpc_connection();
+    boost::optional<wownero_rpc_connection> connection = wownero_rpc_connection();
     connection->m_uri = m_w2->get_daemon_address();
     if (m_w2->get_daemon_login()) {
       if (!m_w2->get_daemon_login()->username.empty()) connection->m_username = m_w2->get_daemon_login()->username;
@@ -1310,7 +1311,7 @@ namespace monero {
   }
 
   // TODO: could return Wallet::ConnectionStatus_Disconnected, Wallet::ConnectionStatus_WrongVersion, Wallet::ConnectionStatus_Connected like wallet.cpp::connected()
-  bool monero_wallet_full::is_connected_to_daemon() const {
+  bool wownero_wallet_full::is_connected_to_daemon() const {
     uint32_t version = 0;
     m_is_connected = m_w2->check_connection(&version, NULL, DEFAULT_CONNECTION_TIMEOUT_MILLIS); // TODO: should this be updated elsewhere?
     if (!m_is_connected) return false;
@@ -1318,37 +1319,37 @@ namespace monero {
     return m_is_connected;
   }
 
-  bool monero_wallet_full::is_daemon_synced() const {
+  bool wownero_wallet_full::is_daemon_synced() const {
     if (!m_is_connected) throw std::runtime_error("Wallet is not connected to daemon");
     uint64_t daemonHeight = get_daemon_height();
     return daemonHeight >= get_daemon_max_peer_height() && daemonHeight > 1;
   }
 
-  bool monero_wallet_full::is_daemon_trusted() const {
+  bool wownero_wallet_full::is_daemon_trusted() const {
     if (!m_is_connected) throw std::runtime_error("Wallet is not connected to daemon");
     return m_w2->is_trusted_daemon();
   }
 
-  bool monero_wallet_full::is_synced() const {
+  bool wownero_wallet_full::is_synced() const {
     return m_is_synced;
   }
 
-  monero_version monero_wallet_full::get_version() const {
-    monero_version version;
+  wownero_version wownero_wallet_full::get_version() const {
+    wownero_version version;
     version.m_number = 65552; // same as monero-wallet-rpc v0.15.0.1 release
-    version.m_is_release = false;     // TODO: could pull from MONERO_VERSION_IS_RELEASE in version.cpp
+    version.m_is_release = false;     // TODO: could pull from wownero_VERSION_IS_RELEASE in version.cpp
     return version;
   }
 
-  std::string monero_wallet_full::get_path() const {
+  std::string wownero_wallet_full::get_path() const {
     return m_w2->path();
   }
 
-  monero_network_type monero_wallet_full::get_network_type() const {
-    return static_cast<monero_network_type>(m_w2->nettype());
+  wownero_network_type wownero_wallet_full::get_network_type() const {
+    return static_cast<wownero_network_type>(m_w2->nettype());
   }
 
-  std::string monero_wallet_full::get_seed() const {
+  std::string wownero_wallet_full::get_seed() const {
     epee::wipeable_string seed;
     bool ready;
     if (m_w2->multisig(&ready)) {
@@ -1362,27 +1363,27 @@ namespace monero {
     return std::string(seed.data(), seed.size());
   }
 
-  std::string monero_wallet_full::get_seed_language() const {
+  std::string wownero_wallet_full::get_seed_language() const {
     if (m_w2->watch_only()) throw std::runtime_error("The wallet is watch-only. Cannot retrieve seed language.");
     return m_w2->get_seed_language();
   }
 
-  std::string monero_wallet_full::get_public_view_key() const {
+  std::string wownero_wallet_full::get_public_view_key() const {
     MTRACE("get_private_view_key()");
     return epee::string_tools::pod_to_hex(m_w2->get_account().get_keys().m_account_address.m_view_public_key);
   }
 
-  std::string monero_wallet_full::get_private_view_key() const {
+  std::string wownero_wallet_full::get_private_view_key() const {
     MTRACE("get_private_view_key()");
     return epee::string_tools::pod_to_hex(m_w2->get_account().get_keys().m_view_secret_key);
   }
 
-  std::string monero_wallet_full::get_public_spend_key() const {
+  std::string wownero_wallet_full::get_public_spend_key() const {
     MTRACE("get_public_spend_key()");
     return epee::string_tools::pod_to_hex(m_w2->get_account().get_keys().m_account_address.m_spend_public_key);
   }
 
-  std::string monero_wallet_full::get_private_spend_key() const {
+  std::string wownero_wallet_full::get_private_spend_key() const {
     MTRACE("get_private_spend_key()");
     if (m_w2->watch_only()) throw std::runtime_error("The wallet is watch-only. Cannot retrieve spend key.");
     std::string spend_key = epee::string_tools::pod_to_hex(m_w2->get_account().get_keys().m_spend_secret_key);
@@ -1390,11 +1391,11 @@ namespace monero {
     return spend_key;
   }
 
-  std::string monero_wallet_full::get_address(uint32_t account_idx, uint32_t subaddress_idx) const {
+  std::string wownero_wallet_full::get_address(uint32_t account_idx, uint32_t subaddress_idx) const {
     return m_w2->get_subaddress_as_str({account_idx, subaddress_idx});
   }
 
-  monero_subaddress monero_wallet_full::get_address_index(const std::string& address) const {
+  wownero_subaddress wownero_wallet_full::get_address_index(const std::string& address) const {
     MTRACE("get_address_index(" << address << ")");
 
     // validate address
@@ -1408,14 +1409,14 @@ namespace monero {
     if (!index) throw std::runtime_error("Address doesn't belong to the wallet");
 
     // return indices in subaddress
-    monero_subaddress subaddress;
+    wownero_subaddress subaddress;
     cryptonote::subaddress_index cn_index = *index;
     subaddress.m_account_index = cn_index.major;
     subaddress.m_index = cn_index.minor;
     return subaddress;
   }
 
-  monero_integrated_address monero_wallet_full::get_integrated_address(const std::string& standard_address, const std::string& payment_id) const {
+  wownero_integrated_address wownero_wallet_full::get_integrated_address(const std::string& standard_address, const std::string& payment_id) const {
     MTRACE("get_integrated_address(" << standard_address << ", " << payment_id << ")");
 
     // TODO monero-project: this logic is based on wallet_rpc_server::on_make_integrated_address() and should be moved to wallet so this is unecessary for api users
@@ -1445,7 +1446,7 @@ namespace monero {
     }
   }
 
-  monero_integrated_address monero_wallet_full::decode_integrated_address(const std::string& integrated_address) const {
+  wownero_integrated_address wownero_wallet_full::decode_integrated_address(const std::string& integrated_address) const {
     MTRACE("decode_integrated_address(" << integrated_address << ")");
 
     // validate integrated address
@@ -1454,26 +1455,26 @@ namespace monero {
     if (!info.has_payment_id) throw std::runtime_error("Address is not an integrated address");
 
     // initialize and return result
-    monero_integrated_address result;
+    wownero_integrated_address result;
     result.m_standard_address = cryptonote::get_account_address_as_str(m_w2->nettype(), info.is_subaddress, info.address);
     result.m_payment_id = epee::string_tools::pod_to_hex(info.payment_id);
     result.m_integrated_address = integrated_address;
     return result;
   }
 
-  uint64_t monero_wallet_full::get_height() const {
+  uint64_t wownero_wallet_full::get_height() const {
     return m_w2->get_blockchain_current_height();
   }
 
-  uint64_t monero_wallet_full::get_restore_height() const {  // TODO: rename to get_sync_from_height()
+  uint64_t wownero_wallet_full::get_restore_height() const {  // TODO: rename to get_sync_from_height()
     return m_w2->get_refresh_from_block_height();
   }
 
-  void monero_wallet_full::set_restore_height(uint64_t restore_height) {
+  void wownero_wallet_full::set_restore_height(uint64_t restore_height) {
     m_w2->set_refresh_from_block_height(restore_height);
   }
 
-  uint64_t monero_wallet_full::get_daemon_height() const {
+  uint64_t wownero_wallet_full::get_daemon_height() const {
     if (!m_is_connected) throw std::runtime_error("Wallet is not connected to daemon");
     std::string err;
     uint64_t result = m_w2->get_daemon_blockchain_height(err);
@@ -1481,7 +1482,7 @@ namespace monero {
     return result;
   }
 
-  uint64_t monero_wallet_full::get_daemon_max_peer_height() const {
+  uint64_t wownero_wallet_full::get_daemon_max_peer_height() const {
     if (!m_is_connected) throw std::runtime_error("Wallet is not connected to daemon");
     std::string err;
     uint64_t result = m_w2->get_daemon_blockchain_target_height(err);
@@ -1490,31 +1491,31 @@ namespace monero {
     return result;
   }
   
-  uint64_t monero_wallet_full::get_height_by_date(uint16_t year, uint8_t month, uint8_t day) const {
+  uint64_t wownero_wallet_full::get_height_by_date(uint16_t year, uint8_t month, uint8_t day) const {
     return m_w2->get_blockchain_height_by_date(year, month, day);
   }
 
-  void monero_wallet_full::add_listener(monero_wallet_listener& listener) {
+  void wownero_wallet_full::add_listener(wownero_wallet_listener& listener) {
     m_listeners.insert(&listener);
     m_w2_listener->update_listening();
   }
 
-  void monero_wallet_full::remove_listener(monero_wallet_listener& listener) {
+  void wownero_wallet_full::remove_listener(wownero_wallet_listener& listener) {
     m_listeners.erase(&listener);
     if (!m_sync_loop_running) m_w2_listener->update_listening(); // listener is unregistered after sync to avoid segfault
   }
 
-  std::set<monero_wallet_listener*> monero_wallet_full::get_listeners() {
+  std::set<wownero_wallet_listener*> wownero_wallet_full::get_listeners() {
     return m_listeners;
   }
 
-  monero_sync_result monero_wallet_full::sync() {
+  wownero_sync_result wownero_wallet_full::sync() {
     MTRACE("sync()");
     if (!m_is_connected) throw std::runtime_error("Wallet is not connected to daemon");
     return lock_and_sync();
   }
 
-  monero_sync_result monero_wallet_full::sync(monero_wallet_listener& listener) {
+  wownero_sync_result wownero_wallet_full::sync(wownero_wallet_listener& listener) {
     MTRACE("sync(listener)");
     if (!m_is_connected) throw std::runtime_error("Wallet is not connected to daemon");
 
@@ -1522,7 +1523,7 @@ namespace monero {
     add_listener(listener);
 
     // sync wallet
-    monero_sync_result result = lock_and_sync(boost::none);
+    wownero_sync_result result = lock_and_sync(boost::none);
 
     // unregister listener
     remove_listener(listener);
@@ -1531,13 +1532,13 @@ namespace monero {
     return result;
   }
 
-  monero_sync_result monero_wallet_full::sync(uint64_t start_height) {
+  wownero_sync_result wownero_wallet_full::sync(uint64_t start_height) {
     MTRACE("sync(" << start_height << ")");
     if (!m_is_connected) throw std::runtime_error("Wallet is not connected to daemon");
     return lock_and_sync(start_height);
   }
 
-  monero_sync_result monero_wallet_full::sync(uint64_t start_height, monero_wallet_listener& listener) {
+  wownero_sync_result wownero_wallet_full::sync(uint64_t start_height, wownero_wallet_listener& listener) {
     MTRACE("sync(" << start_height << ", listener)");
     if (!m_is_connected) throw std::runtime_error("Wallet is not connected to daemon");
 
@@ -1545,7 +1546,7 @@ namespace monero {
     add_listener(listener);
 
     // sync wallet
-    monero_sync_result result = lock_and_sync(start_height);
+    wownero_sync_result result = lock_and_sync(start_height);
 
     // unregister sync listener
     remove_listener(listener);
@@ -1554,7 +1555,7 @@ namespace monero {
     return result;
   }
 
-  void monero_wallet_full::start_syncing(uint64_t sync_period_in_ms) {
+  void wownero_wallet_full::start_syncing(uint64_t sync_period_in_ms) {
     if (!m_is_connected) throw std::runtime_error("Wallet is not connected to daemon");
     m_syncing_interval = sync_period_in_ms;
     if (!m_syncing_enabled) {
@@ -1563,12 +1564,12 @@ namespace monero {
     }
   }
 
-  void monero_wallet_full::stop_syncing() {
+  void wownero_wallet_full::stop_syncing() {
     m_syncing_enabled = false;
     m_w2->stop();
   }
 
-  void monero_wallet_full::scan_txs(const std::vector<std::string>& tx_ids) {
+  void wownero_wallet_full::scan_txs(const std::vector<std::string>& tx_ids) {
     MTRACE("scan_txs()");
     if (!m_is_connected) throw std::runtime_error("Wallet is not connected to daemon");
 
@@ -1587,7 +1588,7 @@ namespace monero {
     m_w2->scan_tx(tx_hashes);
   }
 
-  void monero_wallet_full::rescan_spent() {
+  void wownero_wallet_full::rescan_spent() {
     MTRACE("rescan_spent()");
     if (!m_is_connected) throw std::runtime_error("Wallet is not connected to daemon");
     if (!is_daemon_trusted()) throw std::runtime_error("Rescan spent can only be used with a trusted daemon");
@@ -1595,7 +1596,7 @@ namespace monero {
   }
 
   // TODO: support arguments bool hard, bool refresh = true, bool keep_key_images = false
-  void monero_wallet_full::rescan_blockchain() {
+  void wownero_wallet_full::rescan_blockchain() {
     MTRACE("rescan_blockchain()");
     if (!m_is_connected) throw std::runtime_error("Wallet is not connected to daemon");
     m_rescan_on_sync = true;
@@ -1604,35 +1605,35 @@ namespace monero {
 
   // isMultisigImportNeeded
 
-  uint64_t monero_wallet_full::get_balance() const {
+  uint64_t wownero_wallet_full::get_balance() const {
     return m_w2->balance_all(STRICT_);
   }
 
-  uint64_t monero_wallet_full::get_balance(uint32_t account_idx) const {
+  uint64_t wownero_wallet_full::get_balance(uint32_t account_idx) const {
     return m_w2->balance(account_idx, STRICT_);
   }
 
-  uint64_t monero_wallet_full::get_balance(uint32_t account_idx, uint32_t subaddress_idx) const {
+  uint64_t wownero_wallet_full::get_balance(uint32_t account_idx, uint32_t subaddress_idx) const {
     std::map<uint32_t, uint64_t> balance_per_subaddress = m_w2->balance_per_subaddress(account_idx, STRICT_);
     auto iter = balance_per_subaddress.find(subaddress_idx);
     return iter == balance_per_subaddress.end() ? 0 : iter->second;
   }
 
-  uint64_t monero_wallet_full::get_unlocked_balance() const {
+  uint64_t wownero_wallet_full::get_unlocked_balance() const {
     return m_w2->unlocked_balance_all(STRICT_);
   }
 
-  uint64_t monero_wallet_full::get_unlocked_balance(uint32_t account_idx) const {
+  uint64_t wownero_wallet_full::get_unlocked_balance(uint32_t account_idx) const {
     return m_w2->unlocked_balance(account_idx, STRICT_);
   }
 
-  uint64_t monero_wallet_full::get_unlocked_balance(uint32_t account_idx, uint32_t subaddress_idx) const {
+  uint64_t wownero_wallet_full::get_unlocked_balance(uint32_t account_idx, uint32_t subaddress_idx) const {
     std::map<uint32_t, std::pair<uint64_t, std::pair<uint64_t, uint64_t>>> unlocked_balance_per_subaddress = m_w2->unlocked_balance_per_subaddress(account_idx, STRICT_);
     auto iter = unlocked_balance_per_subaddress.find(subaddress_idx);
     return iter == unlocked_balance_per_subaddress.end() ? 0 : iter->second.first;
   }
 
-  std::vector<monero_account> monero_wallet_full::get_accounts(bool include_subaddresses, const std::string& tag) const {
+  std::vector<wownero_account> wownero_wallet_full::get_accounts(bool include_subaddresses, const std::string& tag) const {
     MTRACE("get_accounts(" << include_subaddresses << ", " << tag << ")");
 
     // need transfers to inform if subaddresses used
@@ -1640,9 +1641,9 @@ namespace monero {
     if (include_subaddresses) m_w2->get_transfers(transfers);
 
     // build accounts
-    std::vector<monero_account> accounts;
+    std::vector<wownero_account> accounts;
     for (uint32_t account_idx = 0; account_idx < m_w2->get_num_subaddress_accounts(); account_idx++) {
-      monero_account account;
+      wownero_account account;
       account.m_index = account_idx;
       account.m_primary_address = get_address(account_idx, 0);
       account.m_balance = m_w2->balance(account_idx, STRICT_);
@@ -1654,7 +1655,7 @@ namespace monero {
     return accounts;
   }
 
-  monero_account monero_wallet_full::get_account(uint32_t account_idx, bool include_subaddresses) const {
+  wownero_account wownero_wallet_full::get_account(uint32_t account_idx, bool include_subaddresses) const {
     MTRACE("get_account(" << account_idx << ", " << include_subaddresses << ")");
 
     // need transfers to inform if subaddresses used
@@ -1662,7 +1663,7 @@ namespace monero {
     if (include_subaddresses) m_w2->get_transfers(transfers);
 
     // build and return account
-    monero_account account;
+    wownero_account account;
     account.m_index = account_idx;
     account.m_primary_address = get_address(account_idx, 0);
     account.m_balance = m_w2->balance(account_idx, STRICT_);
@@ -1671,14 +1672,14 @@ namespace monero {
     return account;
   }
 
-  monero_account monero_wallet_full::create_account(const std::string& label) {
+  wownero_account wownero_wallet_full::create_account(const std::string& label) {
     MTRACE("create_account(" << label << ")");
 
     // create account
     m_w2->add_subaddress_account(label);
 
     // initialize and return result
-    monero_account account;
+    wownero_account account;
     account.m_index = m_w2->get_num_subaddress_accounts() - 1;
     account.m_primary_address = m_w2->get_subaddress_as_str({account.m_index.get(), 0});
     account.m_balance = 0;
@@ -1686,7 +1687,7 @@ namespace monero {
     return account;
   }
 
-  std::vector<monero_subaddress> monero_wallet_full::get_subaddresses(const uint32_t account_idx, const std::vector<uint32_t>& subaddress_indices) const {
+  std::vector<wownero_subaddress> wownero_wallet_full::get_subaddresses(const uint32_t account_idx, const std::vector<uint32_t>& subaddress_indices) const {
     MTRACE("get_subaddresses(" << account_idx << ", ...)");
     MTRACE("Subaddress indices size: " << subaddress_indices.size());
 
@@ -1695,14 +1696,14 @@ namespace monero {
     return get_subaddresses_aux(account_idx, subaddress_indices, transfers);
   }
 
-  monero_subaddress monero_wallet_full::create_subaddress(const uint32_t account_idx, const std::string& label) {
+  wownero_subaddress wownero_wallet_full::create_subaddress(const uint32_t account_idx, const std::string& label) {
     MTRACE("create_subaddress(" << account_idx << ", " << label << ")");
 
     // create subaddress
     m_w2->add_subaddress(account_idx, label);
 
     // initialize and return result
-    monero_subaddress subaddress;
+    wownero_subaddress subaddress;
     subaddress.m_account_index = account_idx;
     subaddress.m_index = m_w2->get_num_subaddresses(account_idx) - 1;
     subaddress.m_address = m_w2->get_subaddress_as_str({account_idx, subaddress.m_index.get()});
@@ -1715,46 +1716,46 @@ namespace monero {
     return subaddress;
   }
 
-  void monero_wallet_full::set_subaddress_label(const uint32_t account_idx, const uint32_t subaddress_idx, const std::string& label) {
+  void wownero_wallet_full::set_subaddress_label(const uint32_t account_idx, const uint32_t subaddress_idx, const std::string& label) {
     MTRACE("set_subaddress_label(" << account_idx << ", " << subaddress_idx << ", " << label << ")");
     cryptonote::subaddress_index index = {account_idx, subaddress_idx};
     m_w2->set_subaddress_label(index, label);
   }
 
-  std::vector<std::shared_ptr<monero_tx_wallet>> monero_wallet_full::get_txs() const {
-    return get_txs(monero_tx_query());
+  std::vector<std::shared_ptr<wownero_tx_wallet>> wownero_wallet_full::get_txs() const {
+    return get_txs(wownero_tx_query());
   }
   
-  std::vector<std::shared_ptr<monero_tx_wallet>> monero_wallet_full::get_txs(const monero_tx_query& query) const {
+  std::vector<std::shared_ptr<wownero_tx_wallet>> wownero_wallet_full::get_txs(const wownero_tx_query& query) const {
     MTRACE("get_txs(query)");
 
     // copy query
-    std::shared_ptr<monero_tx_query> query_sp = std::make_shared<monero_tx_query>(query); // convert to shared pointer
-    std::shared_ptr<monero_tx_query> _query = query_sp->copy(query_sp, std::make_shared<monero_tx_query>()); // deep copy
+    std::shared_ptr<wownero_tx_query> query_sp = std::make_shared<wownero_tx_query>(query); // convert to shared pointer
+    std::shared_ptr<wownero_tx_query> _query = query_sp->copy(query_sp, std::make_shared<wownero_tx_query>()); // deep copy
 
 //    // log query
 //    if (_query->m_block != boost::none) std::cout << "Tx query's rooted at [block]: " << _query->m_block.get()->serialize() << std::endl;
 //    else std::cout << "Tx _query: " << _query->serialize() << std::endl;
 
     // temporarily disable transfer and output queries in order to collect all tx context
-    boost::optional<std::shared_ptr<monero_transfer_query>> transfer_query = _query->m_transfer_query;
-    boost::optional<std::shared_ptr<monero_output_query>> input_query = _query->m_input_query;
-    boost::optional<std::shared_ptr<monero_output_query>> output_query = _query->m_output_query;
+    boost::optional<std::shared_ptr<wownero_transfer_query>> transfer_query = _query->m_transfer_query;
+    boost::optional<std::shared_ptr<wownero_output_query>> input_query = _query->m_input_query;
+    boost::optional<std::shared_ptr<wownero_output_query>> output_query = _query->m_output_query;
     _query->m_transfer_query = boost::none;
     _query->m_input_query = boost::none;
     _query->m_output_query = boost::none;
 
     // fetch all transfers that meet tx query
-    std::shared_ptr<monero_transfer_query> temp_transfer_query = std::make_shared<monero_transfer_query>();
-    temp_transfer_query->m_tx_query = decontextualize(_query->copy(_query, std::make_shared<monero_tx_query>()));
+    std::shared_ptr<wownero_transfer_query> temp_transfer_query = std::make_shared<wownero_transfer_query>();
+    temp_transfer_query->m_tx_query = decontextualize(_query->copy(_query, std::make_shared<wownero_tx_query>()));
     temp_transfer_query->m_tx_query.get()->m_transfer_query = temp_transfer_query;
-    std::vector<std::shared_ptr<monero_transfer>> transfers = get_transfers_aux(*temp_transfer_query);
-    monero_utils::free(temp_transfer_query->m_tx_query.get());
+    std::vector<std::shared_ptr<wownero_transfer>> transfers = get_transfers_aux(*temp_transfer_query);
+    wownero_utils::free(temp_transfer_query->m_tx_query.get());
 
     // collect unique txs from transfers while retaining order
-    std::vector<std::shared_ptr<monero_tx_wallet>> txs = std::vector<std::shared_ptr<monero_tx_wallet>>();
-    std::unordered_set<std::shared_ptr<monero_tx_wallet>> txsSet;
-    for (const std::shared_ptr<monero_transfer>& transfer : transfers) {
+    std::vector<std::shared_ptr<wownero_tx_wallet>> txs = std::vector<std::shared_ptr<wownero_tx_wallet>>();
+    std::unordered_set<std::shared_ptr<wownero_tx_wallet>> txsSet;
+    for (const std::shared_ptr<wownero_transfer>& transfer : transfers) {
       if (txsSet.find(transfer->m_tx) == txsSet.end()) {
         txs.push_back(transfer->m_tx);
         txsSet.insert(transfer->m_tx);
@@ -1762,24 +1763,24 @@ namespace monero {
     }
 
     // cache types into maps for merging and lookup
-    std::map<std::string, std::shared_ptr<monero_tx_wallet>> tx_map;
-    std::map<uint64_t, std::shared_ptr<monero_block>> block_map;
-    for (const std::shared_ptr<monero_tx_wallet>& tx : txs) {
+    std::map<std::string, std::shared_ptr<wownero_tx_wallet>> tx_map;
+    std::map<uint64_t, std::shared_ptr<wownero_block>> block_map;
+    for (const std::shared_ptr<wownero_tx_wallet>& tx : txs) {
       merge_tx(tx, tx_map, block_map);
     }
 
     // fetch and merge outputs if requested
     if ((_query->m_include_outputs != boost::none && *_query->m_include_outputs) || output_query != boost::none) {
-      std::shared_ptr<monero_output_query> temp_output_query = std::make_shared<monero_output_query>();
-      temp_output_query->m_tx_query = decontextualize(_query->copy(_query, std::make_shared<monero_tx_query>()));
+      std::shared_ptr<wownero_output_query> temp_output_query = std::make_shared<wownero_output_query>();
+      temp_output_query->m_tx_query = decontextualize(_query->copy(_query, std::make_shared<wownero_tx_query>()));
       temp_output_query->m_tx_query.get()->m_output_query = temp_output_query;
-      std::vector<std::shared_ptr<monero_output_wallet>> outputs = get_outputs_aux(*temp_output_query);
-      monero_utils::free(temp_output_query->m_tx_query.get());
+      std::vector<std::shared_ptr<wownero_output_wallet>> outputs = get_outputs_aux(*temp_output_query);
+      wownero_utils::free(temp_output_query->m_tx_query.get());
 
       // merge output txs one time while retaining order
-      std::unordered_set<std::shared_ptr<monero_tx_wallet>> output_txs;
-      for (const std::shared_ptr<monero_output_wallet>& output : outputs) {
-        std::shared_ptr<monero_tx_wallet> tx = std::static_pointer_cast<monero_tx_wallet>(output->m_tx);
+      std::unordered_set<std::shared_ptr<wownero_tx_wallet>> output_txs;
+      for (const std::shared_ptr<wownero_output_wallet>& output : outputs) {
+        std::shared_ptr<wownero_tx_wallet> tx = std::static_pointer_cast<wownero_tx_wallet>(output->m_tx);
         if (output_txs.find(tx) == output_txs.end()) {
           merge_tx(tx, tx_map, block_map);
           output_txs.insert(tx);
@@ -1793,10 +1794,10 @@ namespace monero {
     _query->m_output_query = output_query;
 
     // filter txs that don't meet transfer query
-    std::vector<std::shared_ptr<monero_tx_wallet>> queried_txs;
-    std::vector<std::shared_ptr<monero_tx_wallet>>::iterator tx_iter = txs.begin();
+    std::vector<std::shared_ptr<wownero_tx_wallet>> queried_txs;
+    std::vector<std::shared_ptr<wownero_tx_wallet>>::iterator tx_iter = txs.begin();
     while (tx_iter != txs.end()) {
-      std::shared_ptr<monero_tx_wallet> tx = *tx_iter;
+      std::shared_ptr<wownero_tx_wallet> tx = *tx_iter;
       if (_query->meets_criteria(tx.get())) {
         queried_txs.push_back(tx);
         tx_iter++;
@@ -1809,13 +1810,13 @@ namespace monero {
     txs = queried_txs;
 
     // special case: re-fetch txs if inconsistency caused by needing to make multiple wallet calls  // TODO monero-project: offer wallet.get_txs(...)
-    for (const std::shared_ptr<monero_tx_wallet>& tx : txs) {
+    for (const std::shared_ptr<wownero_tx_wallet>& tx : txs) {
       if (*tx->m_is_confirmed && tx->m_block == boost::none || !*tx->m_is_confirmed & tx->m_block != boost::none) {
         std::cout << "WARNING: Inconsistency detected building txs from multiple wallet2 calls, re-fetching" << std::endl;
-        monero_utils::free(txs);
+        wownero_utils::free(txs);
         txs.clear();
         txs = get_txs(*_query);
-        monero_utils::free(_query);
+        wownero_utils::free(_query);
         return txs;
       }
     }
@@ -1824,17 +1825,17 @@ namespace monero {
     if (!_query->m_hashes.empty()) {
       txs.clear();
       for (const std::string& tx_hash : _query->m_hashes) {
-        std::map<std::string, std::shared_ptr<monero_tx_wallet>>::const_iterator tx_iter = tx_map.find(tx_hash);
+        std::map<std::string, std::shared_ptr<wownero_tx_wallet>>::const_iterator tx_iter = tx_map.find(tx_hash);
         if (tx_iter != tx_map.end()) txs.push_back(tx_iter->second);
       }
     }
 
     // free query and return
-    monero_utils::free(_query);
+    wownero_utils::free(_query);
     return txs;
   }
 
-  std::vector<std::shared_ptr<monero_transfer>> monero_wallet_full::get_transfers(const monero_transfer_query& query) const {
+  std::vector<std::shared_ptr<wownero_transfer>> wownero_wallet_full::get_transfers(const wownero_transfer_query& query) const {
 
 //    // log query
 //    if (query.m_tx_query != boost::none) {
@@ -1846,16 +1847,16 @@ namespace monero {
     if (!is_contextual(query)) return get_transfers_aux(query);
 
     // otherwise get txs with full models to fulfill query
-    std::vector<std::shared_ptr<monero_transfer>> transfers;
-    for (const std::shared_ptr<monero_tx_wallet>& tx : get_txs(*(query.m_tx_query.get()))) {
-      for (const std::shared_ptr<monero_transfer>& transfer : tx->filter_transfers(query)) { // collect queried transfers, erase if excluded
+    std::vector<std::shared_ptr<wownero_transfer>> transfers;
+    for (const std::shared_ptr<wownero_tx_wallet>& tx : get_txs(*(query.m_tx_query.get()))) {
+      for (const std::shared_ptr<wownero_transfer>& transfer : tx->filter_transfers(query)) { // collect queried transfers, erase if excluded
         transfers.push_back(transfer);
       }
     }
     return transfers;
   }
 
-  std::vector<std::shared_ptr<monero_output_wallet>> monero_wallet_full::get_outputs(const monero_output_query& query) const {
+  std::vector<std::shared_ptr<wownero_output_wallet>> wownero_wallet_full::get_outputs(const wownero_output_query& query) const {
 
 //    // log query
 //    if (query.m_tx_query != boost::none) {
@@ -1867,20 +1868,20 @@ namespace monero {
     if (!is_contextual(query)) return get_outputs_aux(query);
 
     // otherwise get txs with full models to fulfill query
-    std::vector<std::shared_ptr<monero_output_wallet>> outputs;
-    for (const std::shared_ptr<monero_tx_wallet>& tx : get_txs(*(query.m_tx_query.get()))) {
-      for (const std::shared_ptr<monero_output_wallet>& output : tx->filter_outputs_wallet(query)) { // collect queried outputs, erase if excluded
+    std::vector<std::shared_ptr<wownero_output_wallet>> outputs;
+    for (const std::shared_ptr<wownero_tx_wallet>& tx : get_txs(*(query.m_tx_query.get()))) {
+      for (const std::shared_ptr<wownero_output_wallet>& output : tx->filter_outputs_wallet(query)) { // collect queried outputs, erase if excluded
         outputs.push_back(output);
       }
     }
     return outputs;
   }
 
-  std::string monero_wallet_full::export_outputs(bool all) const {
+  std::string wownero_wallet_full::export_outputs(bool all) const {
     return epee::string_tools::buff_to_hex_nodelimer(m_w2->export_outputs_to_str(all));
   }
 
-  int monero_wallet_full::import_outputs(const std::string& outputs_hex) {
+  int wownero_wallet_full::import_outputs(const std::string& outputs_hex) {
 
     // validate and parse hex data
     cryptonote::blobdata blob;
@@ -1892,14 +1893,14 @@ namespace monero {
     return m_w2->import_outputs_from_str(blob);
   }
 
-  std::vector<std::shared_ptr<monero_key_image>> monero_wallet_full::export_key_images(bool all) const {
-    MTRACE("monero_wallet_full::export_key_images()");
+  std::vector<std::shared_ptr<wownero_key_image>> wownero_wallet_full::export_key_images(bool all) const {
+    MTRACE("wownero_wallet_full::export_key_images()");
 
     // build key images from wallet2 types
-    std::vector<std::shared_ptr<monero_key_image>> key_images;
+    std::vector<std::shared_ptr<wownero_key_image>> key_images;
     std::pair<uint64_t, std::vector<std::pair<crypto::key_image, crypto::signature>>> ski = m_w2->export_key_images(all);
     for (uint64_t n = 0; n < ski.second.size(); ++n) {
-      std::shared_ptr<monero_key_image> key_image = std::make_shared<monero_key_image>();
+      std::shared_ptr<wownero_key_image> key_image = std::make_shared<wownero_key_image>();
       key_images.push_back(key_image);
       key_image->m_hex = epee::string_tools::pod_to_hex(ski.second[n].first);
       key_image->m_signature = epee::string_tools::pod_to_hex(ski.second[n].second);
@@ -1907,8 +1908,8 @@ namespace monero {
     return key_images;
   }
 
-  std::shared_ptr<monero_key_image_import_result> monero_wallet_full::import_key_images(const std::vector<std::shared_ptr<monero_key_image>>& key_images) {
-    MTRACE("monero_wallet_full::import_key_images()");
+  std::shared_ptr<wownero_key_image_import_result> wownero_wallet_full::import_key_images(const std::vector<std::shared_ptr<wownero_key_image>>& key_images) {
+    MTRACE("wownero_wallet_full::import_key_images()");
 
     // validate and prepare key images for wallet2
     std::vector<std::pair<crypto::key_image, crypto::signature>> ski;
@@ -1927,37 +1928,37 @@ namespace monero {
     uint64_t height = m_w2->import_key_images(ski, 0, spent, unspent, is_connected_to_daemon()); // TODO: use offset? refer to wallet_rpc_server::on_import_key_images() req.offset
 
     // translate results
-    std::shared_ptr<monero_key_image_import_result> result = std::make_shared<monero_key_image_import_result>();
+    std::shared_ptr<wownero_key_image_import_result> result = std::make_shared<wownero_key_image_import_result>();
     result->m_height = height;
     result->m_spent_amount = spent;
     result->m_unspent_amount = unspent;
     return result;
   }
 
-  void monero_wallet_full::freeze_output(const std::string& key_image) {
+  void wownero_wallet_full::freeze_output(const std::string& key_image) {
     if (key_image.empty()) throw std::runtime_error("Must specify key image to freeze");
     crypto::key_image ki;
     if (!epee::string_tools::hex_to_pod(key_image, ki)) throw new std::runtime_error("failed to parse key imge");
     m_w2->freeze(ki);
   }
 
-  void monero_wallet_full::thaw_output(const std::string& key_image) {
+  void wownero_wallet_full::thaw_output(const std::string& key_image) {
     if (key_image.empty()) throw std::runtime_error("Must specify key image to thaw");
     crypto::key_image ki;
     if (!epee::string_tools::hex_to_pod(key_image, ki)) throw new std::runtime_error("failed to parse key imge");
     m_w2->thaw(ki);
   }
 
-  bool monero_wallet_full::is_output_frozen(const std::string& key_image) {
+  bool wownero_wallet_full::is_output_frozen(const std::string& key_image) {
     if (key_image.empty()) throw std::runtime_error("Must specify key image to check if frozen");
     crypto::key_image ki;
     if (!epee::string_tools::hex_to_pod(key_image, ki)) throw new std::runtime_error("failed to parse key imge");
     return m_w2->frozen(ki);
   }
 
-  std::vector<std::shared_ptr<monero_tx_wallet>> monero_wallet_full::create_txs(const monero_tx_config& config) {
-    MTRACE("monero_wallet_full::create_txs");
-    //std::cout << "monero_tx_config: " << config.serialize()  << std::endl;
+  std::vector<std::shared_ptr<wownero_tx_wallet>> wownero_wallet_full::create_txs(const wownero_tx_config& config) {
+    MTRACE("wownero_wallet_full::create_txs");
+    //std::cout << "wownero_tx_config: " << config.serialize()  << std::endl;
 
     // validate config
     if (config.m_account_index == boost::none) throw std::runtime_error("Must specify account index to send from");
@@ -1965,7 +1966,7 @@ namespace monero {
     // prepare parameters for wallet rpc's validate_transfer()
     std::string payment_id = config.m_payment_id == boost::none ? std::string("") : config.m_payment_id.get();
     std::list<tools::wallet_rpc::transfer_destination> tr_destinations;
-    for (const std::shared_ptr<monero_destination>& destination : config.get_normalized_destinations()) {
+    for (const std::shared_ptr<wownero_destination>& destination : config.get_normalized_destinations()) {
       tools::wallet_rpc::transfer_destination tr_destination;
       if (destination->m_amount == boost::none) throw std::runtime_error("Destination amount not defined");
       if (destination->m_address == boost::none) throw std::runtime_error("Destination address not defined");
@@ -1993,7 +1994,15 @@ namespace monero {
     for (const uint32_t& subtract_fee_from_idx : config.m_subtract_fee_from) subtract_fee_from.insert(subtract_fee_from_idx);
 
     // prepare transactions
-    std::vector<wallet2::pending_tx> ptx_vector = m_w2->create_transactions_2(dsts, mixin, unlock_time, priority, extra, account_index, subaddress_indices, subtract_fee_from);
+    // std::vector<cryptonote::tx_destination_entry> dsts,
+    // const size_t fake_outs_count,
+    // const uint64_t unlock_time,
+    // uint32_t priority,
+    // const std::vector<uint8_t>& extra,
+    // uint32_t subaddr_account,
+    // std::set<uint32_t> subaddr_indices,
+    // const std::vector<crypto::key_image>& preferred_input_list = {});
+    std::vector<wallet2::pending_tx> ptx_vector = m_w2->create_transactions_2(dsts, mixin, unlock_time, priority, extra, account_index, subaddress_indices);
     if (ptx_vector.empty()) throw std::runtime_error("No transaction created");
 
     // check if request cannot be fulfilled due to splitting
@@ -2030,7 +2039,7 @@ namespace monero {
     }
 
     // build sent txs from results  // TODO: break this into separate utility function
-    std::vector<std::shared_ptr<monero_tx_wallet>> txs;
+    std::vector<std::shared_ptr<wownero_tx_wallet>> txs;
     auto tx_hashes_iter = tx_hashes.begin();
     auto tx_keys_iter = tx_keys.begin();
     auto tx_amounts_iter = tx_amounts.begin();
@@ -2040,12 +2049,12 @@ namespace monero {
     auto tx_blobs_iter = tx_blobs.begin();
     auto tx_metadatas_iter = tx_metadatas.begin();
     auto input_key_images_list_iter = input_key_images_list.begin();
-    std::vector<std::shared_ptr<monero_destination>> destinations = config.get_normalized_destinations();
+    std::vector<std::shared_ptr<wownero_destination>> destinations = config.get_normalized_destinations();
     auto destinations_iter = destinations.begin();
     while (tx_fees_iter != tx_fees.end()) {
 
       // init tx with outgoing transfer from filled values
-      std::shared_ptr<monero_tx_wallet> tx = std::make_shared<monero_tx_wallet>();
+      std::shared_ptr<wownero_tx_wallet> tx = std::make_shared<wownero_tx_wallet>();
       txs.push_back(tx);
       tx->m_hash = *tx_hashes_iter;
       tx->m_key = *tx_keys_iter;
@@ -2053,23 +2062,23 @@ namespace monero {
       tx->m_weight = *tx_weights_iter;
       tx->m_full_hex = *tx_blobs_iter;
       tx->m_metadata = *tx_metadatas_iter;
-      std::shared_ptr<monero_outgoing_transfer> out_transfer = std::make_shared<monero_outgoing_transfer>();
+      std::shared_ptr<wownero_outgoing_transfer> out_transfer = std::make_shared<wownero_outgoing_transfer>();
       tx->m_outgoing_transfer = out_transfer;
       out_transfer->m_amount = *tx_amounts_iter;
 
       // init inputs with key images
       std::list<std::string> input_key_images = (*input_key_images_list_iter).key_images;
       for (const std::string& input_key_image : input_key_images) {
-        std::shared_ptr<monero_output_wallet> input = std::make_shared<monero_output_wallet>();
+        std::shared_ptr<wownero_output_wallet> input = std::make_shared<wownero_output_wallet>();
         input->m_tx = tx;
         tx->m_inputs.push_back(input);
-        input->m_key_image = std::make_shared<monero_key_image>();
+        input->m_key_image = std::make_shared<wownero_key_image>();
         input->m_key_image.get()->m_hex = input_key_image;
       }
 
       // init destinations
       for (const uint64_t tx_amount_by_dest : (*tx_amounts_by_dest_iter).amounts) {
-        std::shared_ptr<monero_destination> destination = std::make_shared<monero_destination>();
+        std::shared_ptr<wownero_destination> destination = std::make_shared<wownero_destination>();
         destination->m_address = (*destinations_iter)->m_address;
         destination->m_amount = tx_amount_by_dest;
         tx->m_outgoing_transfer.get()->m_destinations.push_back(destination);
@@ -2087,7 +2096,7 @@ namespace monero {
       tx->m_in_tx_pool = tx->m_relay.get();
       if (!tx->m_is_failed.get() && tx->m_is_relayed.get()) tx->m_is_double_spend_seen = false;  // TODO: test and handle if true
       tx->m_num_confirmations = 0;
-      tx->m_ring_size = monero_utils::RING_SIZE;
+      tx->m_ring_size = wownero_utils::RING_SIZE;
       tx->m_unlock_time = config.m_unlock_time == boost::none ? 0 : config.m_unlock_time.get();
       tx->m_is_locked = true;
       if (tx->m_is_relayed.get()) tx->m_last_relayed_timestamp = static_cast<uint64_t>(time(NULL));  // set last relayed timestamp to current time iff relayed  // TODO monero-project: this should be encapsulated in wallet2
@@ -2106,7 +2115,7 @@ namespace monero {
     }
 
     // build tx set
-    std::shared_ptr<monero_tx_set> tx_set = std::make_shared<monero_tx_set>();
+    std::shared_ptr<wownero_tx_set> tx_set = std::make_shared<wownero_tx_set>();
     tx_set->m_txs = txs;
     for (int i = 0; i < txs.size(); i++) txs[i]->m_tx_set = tx_set;
     if (!multisig_tx_hex.empty()) tx_set->m_multisig_tx_hex = multisig_tx_hex;
@@ -2117,10 +2126,10 @@ namespace monero {
     return txs;
   }
 
-  std::vector<std::shared_ptr<monero_tx_wallet>> monero_wallet_full::sweep_unlocked(const monero_tx_config& config) {
+  std::vector<std::shared_ptr<wownero_tx_wallet>> wownero_wallet_full::sweep_unlocked(const wownero_tx_config& config) {
 
     // validate config
-    std::vector<std::shared_ptr<monero_destination>> destinations = config.get_normalized_destinations();
+    std::vector<std::shared_ptr<wownero_destination>> destinations = config.get_normalized_destinations();
     if (destinations.size() != 1) throw std::runtime_error("Must specify exactly one destination to sweep to");
     if (destinations[0]->m_address == boost::none) throw std::runtime_error("Must specify destination address to sweep to");
     if (destinations[0]->m_amount != boost::none) throw std::runtime_error("Cannot specify amount to sweep");
@@ -2133,17 +2142,17 @@ namespace monero {
         indices[config.m_account_index.get()] = config.m_subaddress_indices;
       } else {
         std::vector<uint32_t> subaddress_indices;
-        for (const monero_subaddress& subaddress : monero_wallet::get_subaddresses(config.m_account_index.get())) {
+        for (const wownero_subaddress& subaddress : wownero_wallet::get_subaddresses(config.m_account_index.get())) {
           if (subaddress.m_unlocked_balance.get() > 0) subaddress_indices.push_back(subaddress.m_index.get());
         }
         indices[config.m_account_index.get()] = subaddress_indices;
       }
     } else {
-      std::vector<monero_account> accounts = monero_wallet::get_accounts(true);
-      for (const monero_account& account : accounts) {
+      std::vector<wownero_account> accounts = wownero_wallet::get_accounts(true);
+      for (const wownero_account& account : accounts) {
         if (account.m_unlocked_balance.get() > 0) {
           std::vector<uint32_t> subaddress_indices;
-          for (const monero_subaddress& subaddress : account.m_subaddresses) {
+          for (const wownero_subaddress& subaddress : account.m_subaddresses) {
             if (subaddress.m_unlocked_balance.get() > 0) subaddress_indices.push_back(subaddress.m_index.get());
           }
           indices[account.m_index.get()] = subaddress_indices;
@@ -2152,18 +2161,18 @@ namespace monero {
     }
 
     // sweep from each account and collect resulting txs
-    std::vector<std::shared_ptr<monero_tx_wallet>> txs;
+    std::vector<std::shared_ptr<wownero_tx_wallet>> txs;
     for (std::pair<uint32_t, std::vector<uint32_t>> subaddress_indices_pair : indices) {
 
       // copy and modify the original config
-      monero_tx_config copy = config.copy();
+      wownero_tx_config copy = config.copy();
       copy.m_account_index = subaddress_indices_pair.first;
       copy.m_sweep_each_subaddress = false;
 
       // sweep all subaddresses together  // TODO monero-project: can this reveal outputs belong to the same wallet?
       if (copy.m_sweep_each_subaddress == boost::none || copy.m_sweep_each_subaddress.get() != true) {
         copy.m_subaddress_indices = subaddress_indices_pair.second;
-        std::vector<std::shared_ptr<monero_tx_wallet>> account_txs = sweep_account(copy);
+        std::vector<std::shared_ptr<wownero_tx_wallet>> account_txs = sweep_account(copy);
         txs.insert(std::end(txs), std::begin(account_txs), std::end(account_txs));
       }
 
@@ -2173,7 +2182,7 @@ namespace monero {
           std::vector<uint32_t> subaddress_indices;
           subaddress_indices.push_back(subaddress_index);
           copy.m_subaddress_indices = subaddress_indices;
-          std::vector<std::shared_ptr<monero_tx_wallet>> account_txs = sweep_account(copy);
+          std::vector<std::shared_ptr<wownero_tx_wallet>> account_txs = sweep_account(copy);
           txs.insert(std::end(txs), std::begin(account_txs), std::end(account_txs));
         }
       }
@@ -2184,10 +2193,10 @@ namespace monero {
     return txs;
   }
 
-  std::vector<std::shared_ptr<monero_tx_wallet>> monero_wallet_full::sweep_account(const monero_tx_config& config) {
+  std::vector<std::shared_ptr<wownero_tx_wallet>> wownero_wallet_full::sweep_account(const wownero_tx_config& config) {
 
     // validate config
-    std::vector<std::shared_ptr<monero_destination>> destinations = config.get_normalized_destinations();
+    std::vector<std::shared_ptr<wownero_destination>> destinations = config.get_normalized_destinations();
     if (config.m_account_index == boost::none) throw std::runtime_error("Must specify account index to sweep from");
     if (destinations.size() != 1 || destinations[0]->m_address == boost::none || destinations[0]->m_address.get().empty()) throw std::runtime_error("Must provide exactly one destination address to sweep output to");
     if (destinations[0]->m_amount != boost::none) throw std::runtime_error("Cannot specify destination amount to sweep");
@@ -2246,7 +2255,7 @@ namespace monero {
     }
 
     // build sent txs from results  // TODO: break this into separate utility function
-    std::vector<std::shared_ptr<monero_tx_wallet>> txs;
+    std::vector<std::shared_ptr<wownero_tx_wallet>> txs;
     auto tx_hashes_iter = tx_hashes.begin();
     auto tx_keys_iter = tx_keys.begin();
     auto tx_amounts_iter = tx_amounts.begin();
@@ -2258,7 +2267,7 @@ namespace monero {
     while (tx_fees_iter != tx_fees.end()) {
 
       // init tx with outgoing transfer from filled values
-      std::shared_ptr<monero_tx_wallet> tx = std::make_shared<monero_tx_wallet>();
+      std::shared_ptr<wownero_tx_wallet> tx = std::make_shared<wownero_tx_wallet>();
       txs.push_back(tx);
       tx->m_hash = *tx_hashes_iter;
       tx->m_is_locked = true;
@@ -2268,19 +2277,19 @@ namespace monero {
       tx->m_weight = *tx_weights_iter;
       tx->m_full_hex = *tx_blobs_iter;
       tx->m_metadata = *tx_metadatas_iter;
-      std::shared_ptr<monero_outgoing_transfer> out_transfer = std::make_shared<monero_outgoing_transfer>();
+      std::shared_ptr<wownero_outgoing_transfer> out_transfer = std::make_shared<wownero_outgoing_transfer>();
       tx->m_outgoing_transfer = out_transfer;
       out_transfer->m_amount = *tx_amounts_iter;
-      std::shared_ptr<monero_destination> destination = std::make_shared<monero_destination>(destinations[0]->m_address.get(), out_transfer->m_amount.get());
+      std::shared_ptr<wownero_destination> destination = std::make_shared<wownero_destination>(destinations[0]->m_address.get(), out_transfer->m_amount.get());
       out_transfer->m_destinations.push_back(destination);
 
       // init inputs with key images
       std::list<std::string> input_key_images = (*input_key_images_list_iter).key_images;
       for (const std::string& input_key_image : input_key_images) {
-        std::shared_ptr<monero_output_wallet> input = std::make_shared<monero_output_wallet>();
+        std::shared_ptr<wownero_output_wallet> input = std::make_shared<wownero_output_wallet>();
         input->m_tx = tx;
         tx->m_inputs.push_back(input);
-        input->m_key_image = std::make_shared<monero_key_image>();
+        input->m_key_image = std::make_shared<wownero_key_image>();
         input->m_key_image.get()->m_hex = input_key_image;
       }
 
@@ -2294,7 +2303,7 @@ namespace monero {
       tx->m_in_tx_pool = relay;
       if (!tx->m_is_failed.get() && tx->m_is_relayed.get()) tx->m_is_double_spend_seen = false;  // TODO: test and handle if true
       tx->m_num_confirmations = 0;
-      tx->m_ring_size = monero_utils::RING_SIZE;
+      tx->m_ring_size = wownero_utils::RING_SIZE;
       tx->m_unlock_time = config.m_unlock_time == boost::none ? 0 : config.m_unlock_time.get();
       if (tx->m_is_relayed.get()) tx->m_last_relayed_timestamp = static_cast<uint64_t>(time(NULL));  // set last relayed timestamp to current time iff relayed  // TODO monero-project: this should be encapsulated in wallet2
       out_transfer->m_account_index = config.m_account_index;
@@ -2311,7 +2320,7 @@ namespace monero {
     }
 
     // link tx set and return
-    std::shared_ptr<monero_tx_set> tx_set = std::make_shared<monero_tx_set>();
+    std::shared_ptr<wownero_tx_set> tx_set = std::make_shared<wownero_tx_set>();
     tx_set->m_txs = txs;
     for (int i = 0; i < txs.size(); i++) txs[i]->m_tx_set = tx_set;
     if (!multisig_tx_hex.empty()) tx_set->m_multisig_tx_hex = multisig_tx_hex;
@@ -2319,12 +2328,12 @@ namespace monero {
     return txs;
   }
 
-  std::shared_ptr<monero_tx_wallet> monero_wallet_full::sweep_output(const monero_tx_config& config)  {
+  std::shared_ptr<wownero_tx_wallet> wownero_wallet_full::sweep_output(const wownero_tx_config& config)  {
     MTRACE("sweep_output()");
-    //MTRACE("monero_tx_config: " << config.serialize());
+    //MTRACE("wownero_tx_config: " << config.serialize());
 
     // validate input config
-    std::vector<std::shared_ptr<monero_destination>> destinations = config.get_normalized_destinations();
+    std::vector<std::shared_ptr<wownero_destination>> destinations = config.get_normalized_destinations();
     if (config.m_key_image == boost::none || config.m_key_image.get().empty()) throw std::runtime_error("Must provide key image of output to sweep");
     if (destinations.size() != 1 || destinations[0]->m_address == boost::none || destinations[0]->m_address.get().empty()) throw std::runtime_error("Must provide exactly one destination address to sweep output to");
     if (config.m_subtract_fee_from.size() > 0) throw std::runtime_error("Sweep transactions do not support subtracting fees from destinations");
@@ -2384,7 +2393,7 @@ namespace monero {
     }
 
     // build sent txs from results  // TODO: use common utility with create_txs() to avoid code duplication
-    std::vector<std::shared_ptr<monero_tx_wallet>> txs;
+    std::vector<std::shared_ptr<wownero_tx_wallet>> txs;
     auto tx_hashes_iter = tx_hashes.begin();
     auto tx_keys_iter = tx_keys.begin();
     auto tx_amounts_iter = tx_amounts.begin();
@@ -2396,7 +2405,7 @@ namespace monero {
     while (tx_fees_iter != tx_fees.end()) {
 
       // init tx with outgoing transfer from filled values
-      std::shared_ptr<monero_tx_wallet> tx = std::make_shared<monero_tx_wallet>();
+      std::shared_ptr<wownero_tx_wallet> tx = std::make_shared<wownero_tx_wallet>();
       txs.push_back(tx);
       tx->m_hash = *tx_hashes_iter;
       tx->m_is_outgoing = true;
@@ -2405,17 +2414,17 @@ namespace monero {
       tx->m_weight = *tx_weights_iter;
       tx->m_full_hex = *tx_blobs_iter;
       tx->m_metadata = *tx_metadatas_iter;
-      std::shared_ptr<monero_outgoing_transfer> out_transfer = std::make_shared<monero_outgoing_transfer>();
+      std::shared_ptr<wownero_outgoing_transfer> out_transfer = std::make_shared<wownero_outgoing_transfer>();
       tx->m_outgoing_transfer = out_transfer;
       out_transfer->m_amount = *tx_amounts_iter;
 
       // init inputs with key images
       std::list<std::string> input_key_images = (*input_key_images_list_iter).key_images;
       for (const std::string& input_key_image : input_key_images) {
-        std::shared_ptr<monero_output_wallet> input = std::make_shared<monero_output_wallet>();
+        std::shared_ptr<wownero_output_wallet> input = std::make_shared<wownero_output_wallet>();
         input->m_tx = tx;
         tx->m_inputs.push_back(input);
-        input->m_key_image = std::make_shared<monero_key_image>();
+        input->m_key_image = std::make_shared<wownero_key_image>();
         input->m_key_image.get()->m_hex = input_key_image;
       }
 
@@ -2429,7 +2438,7 @@ namespace monero {
       tx->m_in_tx_pool = relay;
       if (!tx->m_is_failed.get() && tx->m_is_relayed.get()) tx->m_is_double_spend_seen = false;  // TODO: test and handle if true
       tx->m_num_confirmations = 0;
-      tx->m_ring_size = monero_utils::RING_SIZE;
+      tx->m_ring_size = wownero_utils::RING_SIZE;
       tx->m_unlock_time = config.m_unlock_time == boost::none ? 0 : config.m_unlock_time.get();
       tx->m_is_locked = true;
       if (tx->m_is_relayed.get()) tx->m_last_relayed_timestamp = static_cast<uint64_t>(time(NULL));  // set last relayed timestamp to current time iff relayed  // TODO monero-project: this should be encapsulated in wallet2
@@ -2452,7 +2461,7 @@ namespace monero {
     if (txs.size() != 1) throw std::runtime_error("Expected 1 transaction but was " + boost::lexical_cast<std::string>(txs.size()));
 
     // link tx set
-    std::shared_ptr<monero_tx_set> tx_set = std::make_shared<monero_tx_set>();
+    std::shared_ptr<wownero_tx_set> tx_set = std::make_shared<wownero_tx_set>();
     tx_set->m_txs = txs;
     txs[0]->m_tx_set = tx_set;
     if (!multisig_tx_hex.empty()) tx_set->m_multisig_tx_hex = multisig_tx_hex;
@@ -2463,8 +2472,8 @@ namespace monero {
     return txs[0];
   }
 
-  std::vector<std::shared_ptr<monero_tx_wallet>> monero_wallet_full::sweep_dust(bool relay) {
-    MTRACE("monero_wallet_full::sweep_dust()");
+  std::vector<std::shared_ptr<wownero_tx_wallet>> wownero_wallet_full::sweep_dust(bool relay) {
+    MTRACE("wownero_wallet_full::sweep_dust()");
 
     // create transaction to fill
     std::vector<wallet2::pending_tx> ptx_vector = m_w2->create_unmixable_sweep_transactions();
@@ -2492,7 +2501,7 @@ namespace monero {
     }
 
     // build sent txs from results  // TODO: use common utility with create_txs() to avoid code duplication
-    std::vector<std::shared_ptr<monero_tx_wallet>> txs;
+    std::vector<std::shared_ptr<wownero_tx_wallet>> txs;
     auto tx_hashes_iter = tx_hashes.begin();
     auto tx_keys_iter = tx_keys.begin();
     auto tx_amounts_iter = tx_amounts.begin();
@@ -2504,7 +2513,7 @@ namespace monero {
     while (tx_fees_iter != tx_fees.end()) {
 
       // init tx with outgoing transfer from filled values
-      std::shared_ptr<monero_tx_wallet> tx = std::make_shared<monero_tx_wallet>();
+      std::shared_ptr<wownero_tx_wallet> tx = std::make_shared<wownero_tx_wallet>();
       txs.push_back(tx);
       tx->m_hash = *tx_hashes_iter;
       tx->m_is_outgoing = true;
@@ -2513,17 +2522,17 @@ namespace monero {
       tx->m_weight = *tx_weights_iter;
       tx->m_full_hex = *tx_blobs_iter;
       tx->m_metadata = *tx_metadatas_iter;
-      std::shared_ptr<monero_outgoing_transfer> out_transfer = std::make_shared<monero_outgoing_transfer>();
+      std::shared_ptr<wownero_outgoing_transfer> out_transfer = std::make_shared<wownero_outgoing_transfer>();
       tx->m_outgoing_transfer = out_transfer;
       out_transfer->m_amount = *tx_amounts_iter;
 
       // init inputs with key images
       std::list<std::string> input_key_images = (*input_key_images_list_iter).key_images;
       for (const std::string& input_key_image : input_key_images) {
-        std::shared_ptr<monero_output_wallet> input = std::make_shared<monero_output_wallet>();
+        std::shared_ptr<wownero_output_wallet> input = std::make_shared<wownero_output_wallet>();
         input->m_tx = tx;
         tx->m_inputs.push_back(input);
-        input->m_key_image = std::make_shared<monero_key_image>();
+        input->m_key_image = std::make_shared<wownero_key_image>();
         input->m_key_image.get()->m_hex = input_key_image;
       }
 
@@ -2536,7 +2545,7 @@ namespace monero {
       tx->m_in_tx_pool = relay;
       if (!tx->m_is_failed.get() && tx->m_is_relayed.get()) tx->m_is_double_spend_seen = false;  // TODO: test and handle if true
       tx->m_num_confirmations = 0;
-      tx->m_ring_size = monero_utils::RING_SIZE;
+      tx->m_ring_size = wownero_utils::RING_SIZE;
       tx->m_unlock_time = 0;
       if (tx->m_is_relayed.get()) tx->m_last_relayed_timestamp = static_cast<uint64_t>(time(NULL));  // set last relayed timestamp to current time iff relayed  // TODO monero-project: this should be encapsulated in wallet2
       out_transfer->m_destinations[0]->m_amount = *tx_amounts_iter;
@@ -2552,7 +2561,7 @@ namespace monero {
     }
 
     // link tx set
-    std::shared_ptr<monero_tx_set> tx_set = std::make_shared<monero_tx_set>();
+    std::shared_ptr<wownero_tx_set> tx_set = std::make_shared<wownero_tx_set>();
     tx_set->m_txs = txs;
     for (int i = 0; i < txs.size(); i++) txs[i]->m_tx_set = tx_set;
     if (!multisig_tx_hex.empty()) tx_set->m_multisig_tx_hex = multisig_tx_hex;
@@ -2563,7 +2572,7 @@ namespace monero {
     return txs;
   }
 
-  std::vector<std::string> monero_wallet_full::relay_txs(const std::vector<std::string>& tx_metadatas) {
+  std::vector<std::string> wownero_wallet_full::relay_txs(const std::vector<std::string>& tx_metadatas) {
     MTRACE("relay_txs()");
 
     // relay each metadata as a tx
@@ -2611,7 +2620,7 @@ namespace monero {
     return tx_hashes;
   }
 
-  monero_tx_set monero_wallet_full::describe_tx_set(const monero_tx_set& tx_set) {
+  wownero_tx_set wownero_wallet_full::describe_tx_set(const wownero_tx_set& tx_set) {
 
     // get unsigned and multisig tx sets
     std::string unsigned_tx_hex = tx_set.m_unsigned_tx_hex == boost::none ? "" : tx_set.m_unsigned_tx_hex.get();
@@ -2653,13 +2662,13 @@ namespace monero {
     try {
 
       // gather info for each tx
-      std::vector<std::shared_ptr<monero_tx_wallet>> txs;
+      std::vector<std::shared_ptr<wownero_tx_wallet>> txs;
       std::unordered_map<cryptonote::account_public_address, std::pair<std::string, uint64_t>> dests;
       int first_known_non_zero_change_index = -1;
       for (int64_t n = 0; n < tx_constructions.size(); ++n)
       {
         // init tx
-        std::shared_ptr<monero_tx_wallet> tx = std::make_shared<monero_tx_wallet>();
+        std::shared_ptr<wownero_tx_wallet> tx = std::make_shared<wownero_tx_wallet>();
         tx->m_is_outgoing = true;
         tx->m_input_sum = 0;
         tx->m_output_sum = 0;
@@ -2730,13 +2739,13 @@ namespace monero {
             dests.erase(cd.change_dts.addr);
         }
 
-        tx->m_outgoing_transfer = std::make_shared<monero_outgoing_transfer>();
+        tx->m_outgoing_transfer = std::make_shared<wownero_outgoing_transfer>();
         uint64_t n_dummy_outputs = 0;
         for (auto i = dests.begin(); i != dests.end(); )
         {
           if (i->second.second > 0)
           {
-            std::shared_ptr<monero_destination> destination = std::make_shared<monero_destination>();
+            std::shared_ptr<wownero_destination> destination = std::make_shared<wownero_destination>();
             destination->m_address = i->second.first;
             destination->m_amount = i->second.second;
             tx->m_outgoing_transfer.get()->m_destinations.push_back(destination);
@@ -2759,7 +2768,7 @@ namespace monero {
       }
 
       // build and return tx set
-      monero_tx_set tx_set;
+      wownero_tx_set tx_set;
       tx_set.m_txs = txs;
       return tx_set;
     }
@@ -2770,7 +2779,7 @@ namespace monero {
   }
 
   // implementation based on monero-project wallet_rpc_server.cpp::on_sign_transfer()
-  monero_tx_set monero_wallet_full::sign_txs(const std::string& unsigned_tx_hex) {
+  wownero_tx_set wownero_wallet_full::sign_txs(const std::string& unsigned_tx_hex) {
     if (m_w2->key_on_device()) throw std::runtime_error("command not supported by HW wallet");
     if (m_w2->watch_only()) throw std::runtime_error("command not supported by view-only wallet");
 
@@ -2781,19 +2790,19 @@ namespace monero {
     if(!m_w2->parse_unsigned_tx_from_str(blob, exported_txs)) throw std::runtime_error("cannot load unsigned_txset");
 
     std::vector<tools::wallet2::pending_tx> ptxs;
-    std::vector<std::shared_ptr<monero_tx_wallet>> txs;
+    std::vector<std::shared_ptr<wownero_tx_wallet>> txs;
     try {
       tools::wallet2::signed_tx_set signed_txs;
       std::string ciphertext = m_w2->sign_tx_dump_to_str(exported_txs, ptxs, signed_txs);
       if (ciphertext.empty()) throw std::runtime_error("Failed to sign unsigned tx");
 
       // init tx set
-      monero_tx_set tx_set;
+      wownero_tx_set tx_set;
       tx_set.m_signed_tx_hex = epee::string_tools::buff_to_hex_nodelimer(ciphertext);
       for (auto &ptx : ptxs) {
 
         // init tx
-        std::shared_ptr<monero_tx_wallet> tx = std::make_shared<monero_tx_wallet>();
+        std::shared_ptr<wownero_tx_wallet> tx = std::make_shared<wownero_tx_wallet>();
         tx->m_is_outgoing = true;
         tx->m_hash = epee::string_tools::pod_to_hex(cryptonote::get_transaction_hash(ptx.tx));
         tx->m_key = epee::string_tools::pod_to_hex(ptx.tx_key);
@@ -2809,7 +2818,7 @@ namespace monero {
   }
 
   // implementation based on monero-project wallet_rpc_server.cpp::on_submit_transfer()
-  std::vector<std::string> monero_wallet_full::submit_txs(const std::string& signed_tx_hex) {
+  std::vector<std::string> wownero_wallet_full::submit_txs(const std::string& signed_tx_hex) {
     if (m_w2->key_on_device()) throw std::runtime_error("command not supported by HW wallet");
 
     cryptonote::blobdata blob;
@@ -2835,13 +2844,13 @@ namespace monero {
     }
   }
 
-  std::string monero_wallet_full::sign_message(const std::string& msg, monero_message_signature_type signature_type, uint32_t account_idx, uint32_t subaddress_idx) const {
+  std::string wownero_wallet_full::sign_message(const std::string& msg, wownero_message_signature_type signature_type, uint32_t account_idx, uint32_t subaddress_idx) const {
     cryptonote::subaddress_index index = {account_idx, subaddress_idx};
-    tools::wallet2::message_signature_type_t signature_type_w2 = signature_type == monero_message_signature_type::SIGN_WITH_SPEND_KEY ? tools::wallet2::message_signature_type_t::sign_with_spend_key : tools::wallet2::message_signature_type_t::sign_with_view_key;
+    tools::wallet2::message_signature_type_t signature_type_w2 = signature_type == wownero_message_signature_type::SIGN_WITH_SPEND_KEY ? tools::wallet2::message_signature_type_t::sign_with_spend_key : tools::wallet2::message_signature_type_t::sign_with_view_key;
     return m_w2->sign(msg, signature_type_w2, index);
   }
 
-  monero_message_signature_result monero_wallet_full::verify_message(const std::string& msg, const std::string& address, const std::string& signature) const {
+  wownero_message_signature_result wownero_wallet_full::verify_message(const std::string& msg, const std::string& address, const std::string& signature) const {
 
     // validate and parse address or url
     cryptonote::address_parse_info info;
@@ -2866,16 +2875,16 @@ namespace monero {
     tools:wallet2::message_signature_result_t result_w2 = m_w2->verify(msg, info.address, signature);
 
     // translate result
-    monero_message_signature_result result;
+    wownero_message_signature_result result;
     result.m_is_good = result_w2.valid;
     result.m_is_old = result_w2.old;
-    result.m_signature_type = result_w2.type == tools::wallet2::message_signature_type_t::sign_with_spend_key ? monero_message_signature_type::SIGN_WITH_SPEND_KEY : monero_message_signature_type::SIGN_WITH_VIEW_KEY;
+    result.m_signature_type = result_w2.type == tools::wallet2::message_signature_type_t::sign_with_spend_key ? wownero_message_signature_type::SIGN_WITH_SPEND_KEY : wownero_message_signature_type::SIGN_WITH_VIEW_KEY;
     result.m_version = result_w2.version;
     return result;
   }
 
-  std::string monero_wallet_full::get_tx_key(const std::string& tx_hash) const {
-    MTRACE("monero_wallet_full::get_tx_key()");
+  std::string wownero_wallet_full::get_tx_key(const std::string& tx_hash) const {
+    MTRACE("wownero_wallet_full::get_tx_key()");
 
     // validate and parse tx hash
     crypto::hash _tx_hash;
@@ -2899,8 +2908,8 @@ namespace monero {
     return std::string(s.data(), s.size());
   }
 
-  std::shared_ptr<monero_check_tx> monero_wallet_full::check_tx_key(const std::string& tx_hash, const std::string& tx_key, const std::string& address) const {
-    MTRACE("monero_wallet_full::check_tx_key()");
+  std::shared_ptr<wownero_check_tx> wownero_wallet_full::check_tx_key(const std::string& tx_hash, const std::string& tx_key, const std::string& address) const {
+    MTRACE("wownero_wallet_full::check_tx_key()");
 
     // validate and parse tx hash
     crypto::hash _tx_hash;
@@ -2941,7 +2950,7 @@ namespace monero {
     bool in_tx_pool;
     uint64_t num_confirmations;
     m_w2->check_tx_key(_tx_hash, _tx_key, additional_tx_keys, info.address, received_amount, in_tx_pool, num_confirmations);
-    std::shared_ptr<monero_check_tx> check_tx = std::make_shared<monero_check_tx>();
+    std::shared_ptr<wownero_check_tx> check_tx = std::make_shared<wownero_check_tx>();
     check_tx->m_is_good = true; // check is good if we get this far
     check_tx->m_received_amount = received_amount;
     check_tx->m_in_tx_pool = in_tx_pool;
@@ -2949,7 +2958,7 @@ namespace monero {
     return check_tx;
   }
 
-  std::string monero_wallet_full::get_tx_proof(const std::string& tx_hash, const std::string& address, const std::string& message) const {
+  std::string wownero_wallet_full::get_tx_proof(const std::string& tx_hash, const std::string& address, const std::string& message) const {
 
     // validate and parse tx hash
     crypto::hash _tx_hash;
@@ -2967,8 +2976,8 @@ namespace monero {
     return m_w2->get_tx_proof(_tx_hash, info.address, info.is_subaddress, message);
   }
 
-  std::shared_ptr<monero_check_tx> monero_wallet_full::check_tx_proof(const std::string& tx_hash, const std::string& address, const std::string& message, const std::string& signature) const {
-    MTRACE("monero_wallet_full::check_tx_proof()");
+  std::shared_ptr<wownero_check_tx> wownero_wallet_full::check_tx_proof(const std::string& tx_hash, const std::string& address, const std::string& message, const std::string& signature) const {
+    MTRACE("wownero_wallet_full::check_tx_proof()");
 
     // validate and parse tx hash
     crypto::hash _tx_hash;
@@ -2986,7 +2995,7 @@ namespace monero {
     if (signature.empty()) throw std::runtime_error("Must provide signature to check tx proof");
 
     // initialize and return tx check using wallet2
-    std::shared_ptr<monero_check_tx> check_tx = std::make_shared<monero_check_tx>();
+    std::shared_ptr<wownero_check_tx> check_tx = std::make_shared<wownero_check_tx>();
     uint64_t received_amount;
     bool in_tx_pool;
     uint64_t num_confirmations;
@@ -2999,8 +3008,8 @@ namespace monero {
     return check_tx;
   }
 
-  std::string monero_wallet_full::get_spend_proof(const std::string& tx_hash, const std::string& message) const {
-    MTRACE("monero_wallet_full::get_spend_proof()");
+  std::string wownero_wallet_full::get_spend_proof(const std::string& tx_hash, const std::string& message) const {
+    MTRACE("wownero_wallet_full::get_spend_proof()");
 
     // validate and parse tx hash
     crypto::hash _tx_hash;
@@ -3012,8 +3021,8 @@ namespace monero {
     return m_w2->get_spend_proof(_tx_hash, message);
   }
 
-  bool monero_wallet_full::check_spend_proof(const std::string& tx_hash, const std::string& message, const std::string& signature) const {
-    MTRACE("monero_wallet_full::check_spend_proof()");
+  bool wownero_wallet_full::check_spend_proof(const std::string& tx_hash, const std::string& message, const std::string& signature) const {
+    MTRACE("wownero_wallet_full::check_spend_proof()");
 
     // validate and parse tx hash
     crypto::hash _tx_hash;
@@ -3028,22 +3037,22 @@ namespace monero {
     return m_w2->check_spend_proof(_tx_hash, message, signature);
   }
 
-  std::string monero_wallet_full::get_reserve_proof_wallet(const std::string& message) const {
-    MTRACE("monero_wallet_full::get_reserve_proof_wallet()");
+  std::string wownero_wallet_full::get_reserve_proof_wallet(const std::string& message) const {
+    MTRACE("wownero_wallet_full::get_reserve_proof_wallet()");
     boost::optional<std::pair<uint32_t, uint64_t>> account_minreserve;
     return m_w2->get_reserve_proof(account_minreserve, message);
   }
 
-  std::string monero_wallet_full::get_reserve_proof_account(uint32_t account_idx, uint64_t amount, const std::string& message) const {
-    MTRACE("monero_wallet_full::get_reserve_proof_account()");
+  std::string wownero_wallet_full::get_reserve_proof_account(uint32_t account_idx, uint64_t amount, const std::string& message) const {
+    MTRACE("wownero_wallet_full::get_reserve_proof_account()");
     boost::optional<std::pair<uint32_t, uint64_t>> account_minreserve;
     if (account_idx >= m_w2->get_num_subaddress_accounts()) throw std::runtime_error("Account index is out of bound");
     account_minreserve = std::make_pair(account_idx, amount);
     return m_w2->get_reserve_proof(account_minreserve, message);
   }
 
-  std::shared_ptr<monero_check_reserve> monero_wallet_full::check_reserve_proof(const std::string& address, const std::string& message, const std::string& signature) const {
-    MTRACE("monero_wallet_full::check_reserve_proof()");
+  std::shared_ptr<wownero_check_reserve> wownero_wallet_full::check_reserve_proof(const std::string& address, const std::string& message, const std::string& signature) const {
+    MTRACE("wownero_wallet_full::check_reserve_proof()");
 
     // validate and parse input
     cryptonote::address_parse_info info;
@@ -3052,7 +3061,7 @@ namespace monero {
     if (signature.empty()) throw std::runtime_error("Must provide signature to check reserve proof");
 
     // initialize check reserve using wallet2
-    std::shared_ptr<monero_check_reserve> reserve_check = std::make_shared<monero_check_reserve>();
+    std::shared_ptr<wownero_check_reserve> reserve_check = std::make_shared<wownero_check_reserve>();
     uint64_t total_amount;
     uint64_t unconfirmed_spent_amount;
     reserve_check->m_is_good = m_w2->check_reserve_proof(info.address, message, signature, total_amount, unconfirmed_spent_amount);
@@ -3063,8 +3072,8 @@ namespace monero {
     return reserve_check;
   }
 
-  std::string monero_wallet_full::get_tx_note(const std::string& tx_hash) const {
-    MTRACE("monero_wallet_full::get_tx_note()");
+  std::string wownero_wallet_full::get_tx_note(const std::string& tx_hash) const {
+    MTRACE("wownero_wallet_full::get_tx_note()");
     cryptonote::blobdata tx_blob;
     if (!epee::string_tools::parse_hexstr_to_binbuff(tx_hash, tx_blob) || tx_blob.size() != sizeof(crypto::hash)) {
       throw std::runtime_error("TX hash has invalid format");
@@ -3073,15 +3082,15 @@ namespace monero {
     return m_w2->get_tx_note(_tx_hash);
   }
 
-  std::vector<std::string> monero_wallet_full::get_tx_notes(const std::vector<std::string>& tx_hashes) const {
-    MTRACE("monero_wallet_full::get_tx_notes()");
+  std::vector<std::string> wownero_wallet_full::get_tx_notes(const std::vector<std::string>& tx_hashes) const {
+    MTRACE("wownero_wallet_full::get_tx_notes()");
     std::vector<std::string> notes;
     for (const auto& tx_hash : tx_hashes) notes.push_back(get_tx_note(tx_hash));
     return notes;
   }
 
-  void monero_wallet_full::set_tx_note(const std::string& tx_hash, const std::string& note) {
-    MTRACE("monero_wallet_full::set_tx_note()");
+  void wownero_wallet_full::set_tx_note(const std::string& tx_hash, const std::string& note) {
+    MTRACE("wownero_wallet_full::set_tx_note()");
     cryptonote::blobdata tx_blob;
     if (!epee::string_tools::parse_hexstr_to_binbuff(tx_hash, tx_blob) || tx_blob.size() != sizeof(crypto::hash)) {
       throw std::runtime_error("TX hash has invalid format");
@@ -3090,29 +3099,29 @@ namespace monero {
     m_w2->set_tx_note(_tx_hash, note);
   }
 
-  void monero_wallet_full::set_tx_notes(const std::vector<std::string>& tx_hashes, const std::vector<std::string>& notes) {
-    MTRACE("monero_wallet_full::set_tx_notes()");
+  void wownero_wallet_full::set_tx_notes(const std::vector<std::string>& tx_hashes, const std::vector<std::string>& notes) {
+    MTRACE("wownero_wallet_full::set_tx_notes()");
     if (tx_hashes.size() != notes.size()) throw std::runtime_error("Different amount of txids and notes");
     for (int i = 0; i < tx_hashes.size(); i++) {
       set_tx_note(tx_hashes[i], notes[i]);
     }
   }
 
-  std::vector<monero_address_book_entry> monero_wallet_full::get_address_book_entries(const std::vector<uint64_t>& indices) const {
-    MTRACE("monero_wallet_full::get_address_book_entries()");
+  std::vector<wownero_address_book_entry> wownero_wallet_full::get_address_book_entries(const std::vector<uint64_t>& indices) const {
+    MTRACE("wownero_wallet_full::get_address_book_entries()");
 
     // get wallet2 address book entries
     const auto w2_entries = m_w2->get_address_book();
 
     // build entries from wallet2 types
-    std::vector<monero_address_book_entry> entries;
+    std::vector<wownero_address_book_entry> entries;
     if (indices.empty()) {
       uint64_t idx = 0;
       for (const auto &w2_entry: w2_entries) {
         std::string address;
         if (w2_entry.m_has_payment_id) address = cryptonote::get_account_integrated_address_as_str(m_w2->nettype(), w2_entry.m_address, w2_entry.m_payment_id);
         else address = get_account_address_as_str(m_w2->nettype(), w2_entry.m_is_subaddress, w2_entry.m_address);
-        monero_address_book_entry entry(idx++, address, w2_entry.m_description);
+        wownero_address_book_entry entry(idx++, address, w2_entry.m_description);
         entries.push_back(entry);
       }
     } else {
@@ -3122,7 +3131,7 @@ namespace monero {
         std::string address;
         if (w2_entry.m_has_payment_id) address = cryptonote::get_account_integrated_address_as_str(m_w2->nettype(), w2_entry.m_address, w2_entry.m_payment_id);
         else address = get_account_address_as_str(m_w2->nettype(), w2_entry.m_is_subaddress, w2_entry.m_address);
-        monero_address_book_entry entry(idx++, address, w2_entry.m_description);
+        wownero_address_book_entry entry(idx++, address, w2_entry.m_description);
         entries.push_back(entry);
       }
     }
@@ -3130,7 +3139,7 @@ namespace monero {
     return entries;
   }
 
-  uint64_t monero_wallet_full::add_address_book_entry(const std::string& address, const std::string& description) {
+  uint64_t wownero_wallet_full::add_address_book_entry(const std::string& address, const std::string& description) {
     MTRACE("add_address_book_entry()");
     cryptonote::address_parse_info info;
     epee::json_rpc::error er;
@@ -3147,7 +3156,7 @@ namespace monero {
     return m_w2->get_address_book().size() - 1;
   }
 
-  void monero_wallet_full::edit_address_book_entry(uint64_t index, bool set_address, const std::string& address, bool set_description, const std::string& description) {
+  void wownero_wallet_full::edit_address_book_entry(uint64_t index, bool set_address, const std::string& address, bool set_description, const std::string& description) {
     MTRACE("edit_address_book_entry()");
 
     const auto ab = m_w2->get_address_book();
@@ -3180,17 +3189,17 @@ namespace monero {
     }
   }
 
-  void monero_wallet_full::delete_address_book_entry(uint64_t index) {
+  void wownero_wallet_full::delete_address_book_entry(uint64_t index) {
     const auto w2_entries = m_w2->get_address_book();
     if (index >= w2_entries.size()) throw std::runtime_error("Index out of range: " + std::to_string(index));
     if (!m_w2->delete_address_book_row(index)) throw std::runtime_error("Failed to delete address book entry");
   }
 
-  std::string monero_wallet_full::get_payment_uri(const monero_tx_config& config) const {
+  std::string wownero_wallet_full::get_payment_uri(const wownero_tx_config& config) const {
     MTRACE("get_payment_uri()");
 
     // validate config
-    std::vector<std::shared_ptr<monero_destination>> destinations = config.get_normalized_destinations();
+    std::vector<std::shared_ptr<wownero_destination>> destinations = config.get_normalized_destinations();
     if (destinations.size() != 1) throw std::runtime_error("Cannot make URI from supplied parameters: must provide exactly one destination to send funds");
     if (destinations.at(0)->m_address == boost::none) throw std::runtime_error("Cannot make URI from supplied parameters: must provide destination address");
     if (destinations.at(0)->m_amount == boost::none) throw std::runtime_error("Cannot make URI from supplied parameters: must provide destination amount");
@@ -3209,7 +3218,7 @@ namespace monero {
     return uri;
   }
 
-  std::shared_ptr<monero_tx_config> monero_wallet_full::parse_payment_uri(const std::string& uri) const {
+  std::shared_ptr<wownero_tx_config> wownero_wallet_full::parse_payment_uri(const std::string& uri) const {
     MTRACE("parse_payment_uri(" << uri << ")");
 
     // decode uri to parameters
@@ -3225,27 +3234,27 @@ namespace monero {
     }
 
     // initialize config
-    std::shared_ptr<monero_tx_config> config = std::make_shared<monero_tx_config>();
-    std::shared_ptr<monero_destination> destination = std::make_shared<monero_destination>();
+    std::shared_ptr<wownero_tx_config> config = std::make_shared<wownero_tx_config>();
+    std::shared_ptr<wownero_destination> destination = std::make_shared<wownero_destination>();
     config->m_destinations.push_back(destination);
     if (!address.empty()) destination->m_address = address;
     destination->m_amount = amount;
     if (!payment_id.empty()) config->m_payment_id = payment_id;
     if (!note.empty()) config->m_note = note;
     if (!m_recipient_name.empty()) config->m_recipient_name = m_recipient_name;
-    if (!unknown_parameters.empty()) MWARNING("WARNING in monero_wallet_full::parse_payment_uri: URI contains unknown parameters which are discarded"); // TODO: return unknown parameters?
+    if (!unknown_parameters.empty()) MWARNING("WARNING in wownero_wallet_full::parse_payment_uri: URI contains unknown parameters which are discarded"); // TODO: return unknown parameters?
     return config;
   }
 
-  bool monero_wallet_full::get_attribute(const std::string& key, std::string& value) const {
+  bool wownero_wallet_full::get_attribute(const std::string& key, std::string& value) const {
     return m_w2->get_attribute(key, value);
   }
 
-  void monero_wallet_full::set_attribute(const std::string& key, const std::string& val) {
+  void wownero_wallet_full::set_attribute(const std::string& key, const std::string& val) {
     m_w2->set_attribute(key, val);
   }
 
-  void monero_wallet_full::start_mining(boost::optional<uint64_t> num_threads, boost::optional<bool> background_mining, boost::optional<bool> ignore_battery) {
+  void wownero_wallet_full::start_mining(boost::optional<uint64_t> num_threads, boost::optional<bool> background_mining, boost::optional<bool> ignore_battery) {
     MTRACE("start_mining()");
 
     // only mine on trusted daemon
@@ -3275,7 +3284,7 @@ namespace monero {
     }
   }
 
-  void monero_wallet_full::stop_mining() {
+  void wownero_wallet_full::stop_mining() {
     MTRACE("stop_mining()");
     cryptonote::COMMAND_RPC_STOP_MINING::request daemon_req;
     cryptonote::COMMAND_RPC_STOP_MINING::response daemon_res;
@@ -3285,14 +3294,14 @@ namespace monero {
     }
   }
 
-  uint64_t monero_wallet_full::wait_for_next_block() {
+  uint64_t wownero_wallet_full::wait_for_next_block() {
 
     // use mutex and condition variable to wait for block
     boost::mutex temp;
     boost::condition_variable cv;
 
     // create listener which notifies condition variable when block is added
-    struct block_notifier : monero_wallet_listener {
+    struct block_notifier : wownero_wallet_listener {
       boost::mutex* temp;
       boost::condition_variable* cv;
       uint64_t last_height;
@@ -3317,31 +3326,31 @@ namespace monero {
     return block_listener.last_height;
   }
 
-  bool monero_wallet_full::is_multisig_import_needed() const {
+  bool wownero_wallet_full::is_multisig_import_needed() const {
     return m_w2->multisig() && m_w2->has_multisig_partial_key_images();
   }
 
-  monero_multisig_info monero_wallet_full::get_multisig_info() const {
-    monero_multisig_info info;
+  wownero_multisig_info wownero_wallet_full::get_multisig_info() const {
+    wownero_multisig_info info;
     info.m_is_multisig = m_w2->multisig(&info.m_is_ready, &info.m_threshold, &info.m_num_participants);
     return info;
   }
 
-  std::string monero_wallet_full::prepare_multisig() {
+  std::string wownero_wallet_full::prepare_multisig() {
     if (m_w2->multisig()) throw std::runtime_error("This wallet is already multisig");
     if (m_w2->watch_only()) throw std::runtime_error("This wallet is view-only and cannot be made multisig");
     m_w2->enable_multisig(true);
     return m_w2->get_multisig_first_kex_msg();
   }
 
-  std::string monero_wallet_full::make_multisig(const std::vector<std::string>& multisig_hexes, int threshold, const std::string& password) {
+  std::string wownero_wallet_full::make_multisig(const std::vector<std::string>& multisig_hexes, int threshold, const std::string& password) {
     if (m_w2->multisig()) throw std::runtime_error("This wallet is already multisig");
     if (m_w2->watch_only()) throw std::runtime_error("This wallet is view-only and cannot be made multisig");
     boost::lock_guard<boost::mutex> guarg(m_sync_mutex);  // do not refresh while making multisig
     return m_w2->make_multisig(epee::wipeable_string(password), multisig_hexes, threshold);
   }
 
-  monero_multisig_init_result monero_wallet_full::exchange_multisig_keys(const std::vector<std::string>& multisig_hexes, const std::string& password) {
+  wownero_multisig_init_result wownero_wallet_full::exchange_multisig_keys(const std::vector<std::string>& multisig_hexes, const std::string& password) {
 
     // validate state and args
     bool ready;
@@ -3357,21 +3366,21 @@ namespace monero {
     std::string multisig_hex = m_w2->exchange_multisig_keys(epee::wipeable_string(password), multisig_hexes);
 
     // build and return exchange result
-    monero_multisig_init_result result;
+    wownero_multisig_init_result result;
     m_w2->multisig(&ready);
     result.m_multisig_hex = multisig_hex;
     if (ready) result.m_address = m_w2->get_account().get_public_address_str(m_w2->nettype());
     return result;
   }
 
-  std::string monero_wallet_full::export_multisig_hex() {
+  std::string wownero_wallet_full::export_multisig_hex() {
     bool ready;
     if (!m_w2->multisig(&ready)) throw std::runtime_error("This wallet is not multisig");
     if (!ready) throw std::runtime_error("This wallet is multisig, but not yet finalized");
     return epee::string_tools::buff_to_hex_nodelimer(m_w2->export_multisig());
   }
 
-  int monero_wallet_full::import_multisig_hex(const std::vector<std::string>& multisig_hexes) {
+  int wownero_wallet_full::import_multisig_hex(const std::vector<std::string>& multisig_hexes) {
 
     // validate state and args
     bool ready;
@@ -3399,7 +3408,7 @@ namespace monero {
     return num_outputs;
   }
 
-  monero_multisig_sign_result monero_wallet_full::sign_multisig_tx_hex(const std::string& multisig_tx_hex) {
+  wownero_multisig_sign_result wownero_wallet_full::sign_multisig_tx_hex(const std::string& multisig_tx_hex) {
 
     // validate state and args
     bool ready;
@@ -3434,7 +3443,7 @@ namespace monero {
     std::string signed_multisig_tx_hex = epee::string_tools::buff_to_hex_nodelimer(m_w2->save_multisig_tx(ms_tx_set));
 
     // build sign result
-    monero_multisig_sign_result result;
+    wownero_multisig_sign_result result;
     result.m_signed_multisig_tx_hex = signed_multisig_tx_hex;
     for (const crypto::hash& tx_hash : tx_hashes) {
       result.m_tx_hashes.push_back(epee::string_tools::pod_to_hex(tx_hash));
@@ -3442,7 +3451,7 @@ namespace monero {
     return result;
   }
 
-  std::vector<std::string> monero_wallet_full::submit_multisig_tx_hex(const std::string& signed_multisig_tx_hex) {
+  std::vector<std::string> wownero_wallet_full::submit_multisig_tx_hex(const std::string& signed_multisig_tx_hex) {
 
     // validate state and args
     bool ready;
@@ -3483,7 +3492,7 @@ namespace monero {
     return tx_hashes;
   }
 
-  void monero_wallet_full::change_password(const std::string& old_password, const std::string& new_password) {
+  void wownero_wallet_full::change_password(const std::string& old_password, const std::string& new_password) {
     MTRACE("change_password(" << "***" << ", ***)");
     if (!get_path().empty()) { // TODO: skipping password verification of in-memory wallet
       if (!m_w2->verify_password(old_password)) throw std::runtime_error("Invalid original password.");
@@ -3491,31 +3500,31 @@ namespace monero {
     m_w2->change_password(m_w2->get_wallet_file(), old_password, new_password);
   }
 
-  void monero_wallet_full::move_to(const std::string& path, const std::string& password) {
+  void wownero_wallet_full::move_to(const std::string& path, const std::string& password) {
     MTRACE("move_to(" << path << ", ***)");
     m_w2->store_to(path, password);
   }
 
-  void monero_wallet_full::save() {
+  void wownero_wallet_full::save() {
     MTRACE("save()");
     m_w2->store();
   }
 
-  std::string monero_wallet_full::get_keys_file_buffer(const epee::wipeable_string& password, bool view_only) const {
+  std::string wownero_wallet_full::get_keys_file_buffer(const epee::wipeable_string& password, bool view_only) const {
     boost::optional<wallet2::keys_file_data> keys_file_data = m_w2->get_keys_file_data(password, view_only);
     std::string buf;
     ::serialization::dump_binary(keys_file_data.get(), buf);
     return buf;
   }
 
-  std::string monero_wallet_full::get_cache_file_buffer() const {
+  std::string wownero_wallet_full::get_cache_file_buffer() const {
     boost::optional<wallet2::cache_file_data> cache_file_data = m_w2->get_cache_file_data();
     std::string buf;
     ::serialization::dump_binary(cache_file_data.get(), buf);
     return buf;
   }
 
-  void monero_wallet_full::close(bool save) {
+  void wownero_wallet_full::close(bool save) {
     MTRACE("close()");
     stop_syncing(); // prevent sync thread from starting again
     if (save) this->save();
@@ -3532,8 +3541,8 @@ namespace monero {
 
   // ------------------------------- PRIVATE HELPERS ----------------------------
 
-  void monero_wallet_full::init_common() {
-    MTRACE("monero_wallet_full.cpp init_common()");
+  void wownero_wallet_full::init_common() {
+    MTRACE("wownero_wallet_full.cpp init_common()");
 
     // emscripten config
     #if defined(__EMSCRIPTEN__)
@@ -3554,8 +3563,8 @@ namespace monero {
     m_sync_loop_running = false;
   }
 
-  std::vector<std::shared_ptr<monero_transfer>> monero_wallet_full::get_transfers_aux(const monero_transfer_query& query) const {
-    MTRACE("monero_wallet_full::get_transfers(query)");
+  std::vector<std::shared_ptr<wownero_transfer>> wownero_wallet_full::get_transfers_aux(const wownero_transfer_query& query) const {
+    MTRACE("wownero_wallet_full::get_transfers(query)");
 
 //    // log query
 //    if (query.m_tx_query != boost::none) {
@@ -3564,17 +3573,17 @@ namespace monero {
 //    } else std::cout << "Transfer query: " << query.serialize() << std::endl;
 
     // copy and normalize query
-    std::shared_ptr<monero_transfer_query> _query;
+    std::shared_ptr<wownero_transfer_query> _query;
     if (query.m_tx_query == boost::none) {
-      std::shared_ptr<monero_transfer_query> query_ptr = std::make_shared<monero_transfer_query>(query); // convert to shared pointer for copy  // TODO: does this copy unecessarily? copy constructor is not defined
-      _query = query_ptr->copy(query_ptr, std::make_shared<monero_transfer_query>());
-      _query->m_tx_query = std::make_shared<monero_tx_query>();
+      std::shared_ptr<wownero_transfer_query> query_ptr = std::make_shared<wownero_transfer_query>(query); // convert to shared pointer for copy  // TODO: does this copy unecessarily? copy constructor is not defined
+      _query = query_ptr->copy(query_ptr, std::make_shared<wownero_transfer_query>());
+      _query->m_tx_query = std::make_shared<wownero_tx_query>();
       _query->m_tx_query.get()->m_transfer_query = _query;
     } else {
-      std::shared_ptr<monero_tx_query> tx_query = query.m_tx_query.get()->copy(query.m_tx_query.get(), std::make_shared<monero_tx_query>());
+      std::shared_ptr<wownero_tx_query> tx_query = query.m_tx_query.get()->copy(query.m_tx_query.get(), std::make_shared<wownero_tx_query>());
       _query = tx_query->m_transfer_query.get();
     }
-    std::shared_ptr<monero_tx_query> tx_query = _query->m_tx_query.get();
+    std::shared_ptr<wownero_tx_query> tx_query = _query->m_tx_query.get();
 
     // build parameters for m_w2->get_payments()
     uint64_t min_height = tx_query->m_min_height == boost::none ? 0 : *tx_query->m_min_height;
@@ -3587,7 +3596,7 @@ namespace monero {
       subaddress_indices.insert(_query->m_subaddress_indices[i]);
     }
 
-    // translate from monero_tx_query to in, out, pending, pool, failed terminology used by monero-wallet-rpc
+    // translate from wownero_tx_query to in, out, pending, pool, failed terminology used by monero-wallet-rpc
     bool can_be_confirmed = !bool_equals(false, tx_query->m_is_confirmed) && !bool_equals(true, tx_query->m_in_tx_pool) && !bool_equals(true, tx_query->m_is_failed) && !bool_equals(false, tx_query->m_is_relayed);
     bool can_be_in_tx_pool = !bool_equals(true, tx_query->m_is_confirmed) && !bool_equals(false, tx_query->m_in_tx_pool) && !bool_equals(true, tx_query->m_is_failed) && tx_query->get_height() == boost::none && tx_query->m_min_height == boost::none && !bool_equals(false, tx_query->m_is_locked);
     bool can_be_incoming = !bool_equals(false, _query->m_is_incoming) && !bool_equals(true, _query->is_outgoing()) && !bool_equals(true, _query->m_has_destinations);
@@ -3600,14 +3609,14 @@ namespace monero {
 
     // check if fetching pool txs contradicted by configuration
     if (tx_query->m_in_tx_pool != boost::none && tx_query->m_in_tx_pool.get() && !can_be_in_tx_pool) {
-      monero_utils::free(tx_query);
+      wownero_utils::free(tx_query);
       throw std::runtime_error("Cannot fetch pool transactions because it contradicts configuration");
     }
 
     // cache unique txs and blocks
     uint64_t height = get_height();
-    std::map<std::string, std::shared_ptr<monero_tx_wallet>> tx_map;
-    std::map<uint64_t, std::shared_ptr<monero_block>> block_map;
+    std::map<std::string, std::shared_ptr<wownero_tx_wallet>> tx_map;
+    std::map<uint64_t, std::shared_ptr<wownero_block>> block_map;
 
     // get unconfirmed or failed outgoing transfers
     if (is_pending || is_failed) {
@@ -3615,7 +3624,7 @@ namespace monero {
       m_w2->get_unconfirmed_payments_out(upayments, account_index, subaddress_indices);
       for (std::list<std::pair<crypto::hash, tools::wallet2::unconfirmed_transfer_details>>::const_iterator i = upayments.begin(); i != upayments.end(); ++i) {
         if (!tx_query->m_hashes.empty() && std::find(tx_query->m_hashes.begin(), tx_query->m_hashes.end(), epee::string_tools::pod_to_hex(i->first)) == tx_query->m_hashes.end()) continue; // skip if hash filtered
-        std::shared_ptr<monero_tx_wallet> tx = build_tx_with_outgoing_transfer_unconfirmed(*m_w2, i->first, i->second);
+        std::shared_ptr<wownero_tx_wallet> tx = build_tx_with_outgoing_transfer_unconfirmed(*m_w2, i->first, i->second);
         if (tx_query->m_is_failed != boost::none && tx_query->m_is_failed.get() != tx->m_is_failed.get()) continue; // skip if failure filtered
         merge_tx(tx, tx_map, block_map);
       }
@@ -3633,7 +3642,7 @@ namespace monero {
       m_w2->get_unconfirmed_payments(payments, account_index, subaddress_indices);
       for (std::list<std::pair<crypto::hash, tools::wallet2::pool_payment_details>>::const_iterator i = payments.begin(); i != payments.end(); ++i) {
         if (!tx_query->m_hashes.empty() && std::find(tx_query->m_hashes.begin(), tx_query->m_hashes.end(), epee::string_tools::pod_to_hex(i->second.m_pd.m_tx_hash)) == tx_query->m_hashes.end()) continue; // skip if hash filtered
-        std::shared_ptr<monero_tx_wallet> tx = build_tx_with_incoming_transfer_unconfirmed(*m_w2, height, i->first, i->second);
+        std::shared_ptr<wownero_tx_wallet> tx = build_tx_with_incoming_transfer_unconfirmed(*m_w2, height, i->first, i->second);
         merge_tx(tx, tx_map, block_map);
       }
     }
@@ -3644,7 +3653,7 @@ namespace monero {
       m_w2->get_payments(payments, min_height, max_height, account_index, subaddress_indices);
       for (std::list<std::pair<crypto::hash, tools::wallet2::payment_details>>::const_iterator i = payments.begin(); i != payments.end(); ++i) {
         if (!tx_query->m_hashes.empty() && std::find(tx_query->m_hashes.begin(), tx_query->m_hashes.end(), epee::string_tools::pod_to_hex(i->second.m_tx_hash)) == tx_query->m_hashes.end()) continue; // skip if hash filtered
-        std::shared_ptr<monero_tx_wallet> tx = build_tx_with_incoming_transfer(*m_w2, height, i->first, i->second);
+        std::shared_ptr<wownero_tx_wallet> tx = build_tx_with_incoming_transfer(*m_w2, height, i->first, i->second);
         merge_tx(tx, tx_map, block_map);
       }
     }
@@ -3655,21 +3664,21 @@ namespace monero {
       m_w2->get_payments_out(payments, min_height, max_height, account_index, subaddress_indices);
       for (std::list<std::pair<crypto::hash, tools::wallet2::confirmed_transfer_details>>::const_iterator i = payments.begin(); i != payments.end(); ++i) {
         if (!tx_query->m_hashes.empty() && std::find(tx_query->m_hashes.begin(), tx_query->m_hashes.end(), epee::string_tools::pod_to_hex(i->first)) == tx_query->m_hashes.end()) continue; // skip if hash filtered
-        std::shared_ptr<monero_tx_wallet> tx = build_tx_with_outgoing_transfer(*m_w2, height, i->first, i->second);
+        std::shared_ptr<wownero_tx_wallet> tx = build_tx_with_outgoing_transfer(*m_w2, height, i->first, i->second);
         merge_tx(tx, tx_map, block_map);
       }
     }
 
     // sort txs by block height
-    std::vector<std::shared_ptr<monero_tx_wallet>> txs;
-    for (std::map<std::string, std::shared_ptr<monero_tx_wallet>>::const_iterator tx_iter = tx_map.begin(); tx_iter != tx_map.end(); tx_iter++) {
+    std::vector<std::shared_ptr<wownero_tx_wallet>> txs;
+    for (std::map<std::string, std::shared_ptr<wownero_tx_wallet>>::const_iterator tx_iter = tx_map.begin(); tx_iter != tx_map.end(); tx_iter++) {
       txs.push_back(tx_iter->second);
     }
     sort(txs.begin(), txs.end(), tx_height_less_than);
 
     // filter transfers
-    std::vector<std::shared_ptr<monero_transfer>> transfers;
-    for (const std::shared_ptr<monero_tx_wallet>& tx : txs) {
+    std::vector<std::shared_ptr<wownero_transfer>> transfers;
+    for (const std::shared_ptr<wownero_tx_wallet>& tx : txs) {
 
       // tx is not incoming/outgoing unless already set
       if (tx->m_is_incoming == boost::none) tx->m_is_incoming = false;
@@ -3679,22 +3688,22 @@ namespace monero {
       sort(tx->m_incoming_transfers.begin(), tx->m_incoming_transfers.end(), incoming_transfer_before);
 
       // collect queried transfers, erase if excluded
-      for (const std::shared_ptr<monero_transfer>& transfer : tx->filter_transfers(*_query)) transfers.push_back(transfer);
+      for (const std::shared_ptr<wownero_transfer>& transfer : tx->filter_transfers(*_query)) transfers.push_back(transfer);
 
       // remove excluded txs from block
       if (tx->m_block != boost::none && tx->m_outgoing_transfer == boost::none && tx->m_incoming_transfers.empty()) {
         tx->m_block.get()->m_txs.erase(std::remove(tx->m_block.get()->m_txs.begin(), tx->m_block.get()->m_txs.end(), tx), tx->m_block.get()->m_txs.end()); // TODO, no way to use const_iterator?
       }
     }
-    MTRACE("monero_wallet_full.cpp get_transfers() returning " << transfers.size() << " transfers");
+    MTRACE("wownero_wallet_full.cpp get_transfers() returning " << transfers.size() << " transfers");
 
     // free query and return transfers
-    monero_utils::free(tx_query);
+    wownero_utils::free(tx_query);
     return transfers;
   }
 
-  std::vector<std::shared_ptr<monero_output_wallet>> monero_wallet_full::get_outputs_aux(const monero_output_query& query) const {
-    MTRACE("monero_wallet_full::get_outputs_aux(query)");
+  std::vector<std::shared_ptr<wownero_output_wallet>> wownero_wallet_full::get_outputs_aux(const wownero_output_query& query) const {
+    MTRACE("wownero_wallet_full::get_outputs_aux(query)");
 
 //    // log query
 //    if (query.m_tx_query != boost::none) {
@@ -3703,66 +3712,66 @@ namespace monero {
 //    } else std::cout << "Output query: " << query.serialize() << std::endl;
 
     // copy and normalize query
-    std::shared_ptr<monero_output_query> _query;
+    std::shared_ptr<wownero_output_query> _query;
     if (query.m_tx_query == boost::none) {
-      std::shared_ptr<monero_output_query> query_ptr = std::make_shared<monero_output_query>(query); // convert to shared pointer for copy
-      _query = query_ptr->copy(query_ptr, std::make_shared<monero_output_query>());
+      std::shared_ptr<wownero_output_query> query_ptr = std::make_shared<wownero_output_query>(query); // convert to shared pointer for copy
+      _query = query_ptr->copy(query_ptr, std::make_shared<wownero_output_query>());
     } else {
-      std::shared_ptr<monero_tx_query> tx_query = query.m_tx_query.get()->copy(query.m_tx_query.get(), std::make_shared<monero_tx_query>());
+      std::shared_ptr<wownero_tx_query> tx_query = query.m_tx_query.get()->copy(query.m_tx_query.get(), std::make_shared<wownero_tx_query>());
       if (query.m_tx_query.get()->m_output_query != boost::none && query.m_tx_query.get()->m_output_query.get().get() == &query) {
         _query = tx_query->m_output_query.get();
       } else {
         if (query.m_tx_query.get()->m_output_query != boost::none) throw std::runtime_error("Output query's tx query must be a circular reference or null");
-        std::shared_ptr<monero_output_query> query_ptr = std::make_shared<monero_output_query>(query);  // convert query to shared pointer for copy
-        _query = query_ptr->copy(query_ptr, std::make_shared<monero_output_query>());
+        std::shared_ptr<wownero_output_query> query_ptr = std::make_shared<wownero_output_query>(query);  // convert query to shared pointer for copy
+        _query = query_ptr->copy(query_ptr, std::make_shared<wownero_output_query>());
         _query->m_tx_query = tx_query;
       }
     }
-    if (_query->m_tx_query == boost::none) _query->m_tx_query = std::make_shared<monero_tx_query>();
-    std::shared_ptr<monero_tx_query> tx_query = _query->m_tx_query.get();
+    if (_query->m_tx_query == boost::none) _query->m_tx_query = std::make_shared<wownero_tx_query>();
+    std::shared_ptr<wownero_tx_query> tx_query = _query->m_tx_query.get();
 
     // get output data from wallet2
     tools::wallet2::transfer_container outputs_w2;
     m_w2->get_transfers(outputs_w2);
 
     // cache unique txs and blocks
-    std::map<std::string, std::shared_ptr<monero_tx_wallet>> tx_map;
-    std::map<uint64_t, std::shared_ptr<monero_block>> block_map;
+    std::map<std::string, std::shared_ptr<wownero_tx_wallet>> tx_map;
+    std::map<uint64_t, std::shared_ptr<wownero_block>> block_map;
     for (const auto& output_w2 : outputs_w2) {
       // TODO: skip tx building if m_w2 output excluded by indices, etc
-      std::shared_ptr<monero_tx_wallet> tx = build_tx_with_vout(*m_w2, output_w2);
+      std::shared_ptr<wownero_tx_wallet> tx = build_tx_with_vout(*m_w2, output_w2);
       merge_tx(tx, tx_map, block_map);
     }
 
     // sort txs by block height
-    std::vector<std::shared_ptr<monero_tx_wallet>> txs ;
-    for (std::map<std::string, std::shared_ptr<monero_tx_wallet>>::const_iterator tx_iter = tx_map.begin(); tx_iter != tx_map.end(); tx_iter++) {
+    std::vector<std::shared_ptr<wownero_tx_wallet>> txs ;
+    for (std::map<std::string, std::shared_ptr<wownero_tx_wallet>>::const_iterator tx_iter = tx_map.begin(); tx_iter != tx_map.end(); tx_iter++) {
       txs.push_back(tx_iter->second);
     }
     sort(txs.begin(), txs.end(), tx_height_less_than);
 
     // filter and return outputs
-    std::vector<std::shared_ptr<monero_output_wallet>> outputs;
-    for (const std::shared_ptr<monero_tx_wallet>& tx : txs) {
+    std::vector<std::shared_ptr<wownero_output_wallet>> outputs;
+    for (const std::shared_ptr<wownero_tx_wallet>& tx : txs) {
 
       // sort outputs
       sort(tx->m_outputs.begin(), tx->m_outputs.end(), vout_before);
 
       // collect queried outputs, erase if excluded
-      for (const std::shared_ptr<monero_output_wallet>& output : tx->filter_outputs_wallet(*_query)) outputs.push_back(output);
+      for (const std::shared_ptr<wownero_output_wallet>& output : tx->filter_outputs_wallet(*_query)) outputs.push_back(output);
 
       // remove txs without outputs
       if (tx->m_outputs.empty() && tx->m_block != boost::none) tx->m_block.get()->m_txs.erase(std::remove(tx->m_block.get()->m_txs.begin(), tx->m_block.get()->m_txs.end(), tx), tx->m_block.get()->m_txs.end()); // TODO, no way to use const_iterator?
     }
 
     // free query and return outputs
-    monero_utils::free(tx_query);
+    wownero_utils::free(tx_query);
     return outputs;
   }
 
   // private helper to initialize subaddresses using transfer details
-  std::vector<monero_subaddress> monero_wallet_full::get_subaddresses_aux(const uint32_t account_idx, const std::vector<uint32_t>& subaddress_indices, const std::vector<tools::wallet2::transfer_details>& transfers) const {
-    std::vector<monero_subaddress> subaddresses;
+  std::vector<wownero_subaddress> wownero_wallet_full::get_subaddresses_aux(const uint32_t account_idx, const std::vector<uint32_t>& subaddress_indices, const std::vector<tools::wallet2::transfer_details>& transfers) const {
+    std::vector<wownero_subaddress> subaddresses;
 
     // get balances per subaddress as maps
     std::map<uint32_t, uint64_t> balance_per_subaddress = m_w2->balance_per_subaddress(account_idx, STRICT_);
@@ -3780,7 +3789,7 @@ namespace monero {
 
     // initialize subaddresses at indices
     for (uint32_t subaddressIndicesIdx = 0; subaddressIndicesIdx < subaddress_indices_req.size(); subaddressIndicesIdx++) {
-      monero_subaddress subaddress;
+      wownero_subaddress subaddress;
       subaddress.m_account_index = account_idx;
       uint32_t subaddress_idx = subaddress_indices_req.at(subaddressIndicesIdx);
       subaddress.m_index = subaddress_idx;
@@ -3800,7 +3809,7 @@ namespace monero {
     return subaddresses;
   }
 
-  void monero_wallet_full::run_sync_loop() {
+  void wownero_wallet_full::run_sync_loop() {
     if (m_sync_loop_running) return;  // only run one loop at a time
     m_sync_loop_running = true;
 
@@ -3812,8 +3821,8 @@ namespace monero {
       while (m_syncing_enabled) {
         auto start = std::chrono::system_clock::now();
         try { lock_and_sync(); }
-        catch (std::exception const& e) { std::cout << "monero_wallet_full failed to background synchronize: " << e.what() << std::endl; }
-        catch (...) { std::cout << "monero_wallet_full failed to background synchronize" << std::endl; }
+        catch (std::exception const& e) { std::cout << "wownero_wallet_full failed to background synchronize: " << e.what() << std::endl; }
+        catch (...) { std::cout << "wownero_wallet_full failed to background synchronize" << std::endl; }
 
         // only wait if syncing still enabled
         if (m_syncing_enabled) {
@@ -3828,10 +3837,10 @@ namespace monero {
     });
   }
 
-  monero_sync_result monero_wallet_full::lock_and_sync(boost::optional<uint64_t> start_height) {
+  wownero_sync_result wownero_wallet_full::lock_and_sync(boost::optional<uint64_t> start_height) {
     bool rescan = m_rescan_on_sync.exchange(false);
     boost::lock_guard<boost::mutex> guarg(m_sync_mutex); // synchronize sync() and syncAsync()
-    monero_sync_result result;
+    wownero_sync_result result;
     result.m_num_blocks_fetched = 0;
     result.m_received_money = false;
     do {
@@ -3848,7 +3857,7 @@ namespace monero {
     return result;
   }
 
-  monero_sync_result monero_wallet_full::sync_aux(boost::optional<uint64_t> start_height) {
+  wownero_sync_result wownero_wallet_full::sync_aux(boost::optional<uint64_t> start_height) {
     MTRACE("sync_aux()");
 
     // determine sync start height
@@ -3857,7 +3866,7 @@ namespace monero {
 
     // notify listeners of sync start
     m_w2_listener->on_sync_start(sync_start_height);
-    monero_sync_result result;
+    wownero_sync_result result;
 
     // attempt to refresh wallet2 which may throw exception
     try {

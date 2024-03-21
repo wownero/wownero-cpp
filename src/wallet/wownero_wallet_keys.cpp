@@ -50,9 +50,9 @@
  * Parts of this file are originally copyright (c) 2012-2013 The Cryptonote developers
  */
 
-#include "monero_wallet_keys.h"
+#include "wownero_wallet_keys.h"
 
-#include "utils/monero_utils.h"
+#include "utils/wownero_utils.h"
 #include <chrono>
 #include <iostream>
 #include "mnemonics/electrum-words.h"
@@ -69,20 +69,20 @@ using namespace crypto;
 /**
  * Public library interface.
  */
-namespace monero {
+namespace wownero {
 
   // ---------------------------- WALLET MANAGEMENT ---------------------------
 
-  monero_wallet_keys* monero_wallet_keys::create_wallet_random(const monero_wallet_config& config) {
+  wownero_wallet_keys* wownero_wallet_keys::create_wallet_random(const wownero_wallet_config& config) {
 
     // validate and normalize config
-    monero_wallet_config config_normalized = config.copy();
+    wownero_wallet_config config_normalized = config.copy();
     if (config_normalized.m_network_type == boost::none) throw std::runtime_error("Must provide wallet network type");
     if (config_normalized.m_language == boost::none || config_normalized.m_language.get().empty()) config_normalized.m_language = "English";
-    if (!monero_utils::is_valid_language(config_normalized.m_language.get())) throw std::runtime_error("Unknown language: " + config_normalized.m_language.get());
+    if (!wownero_utils::is_valid_language(config_normalized.m_language.get())) throw std::runtime_error("Unknown language: " + config_normalized.m_language.get());
 
     // initialize random wallet account
-    monero_wallet_keys* wallet = new monero_wallet_keys();
+    wownero_wallet_keys* wallet = new wownero_wallet_keys();
     crypto::secret_key spend_key_sk = wallet->m_account.generate();
 
     // initialize remaining wallet
@@ -98,7 +98,7 @@ namespace monero {
     return wallet;
   }
 
-  monero_wallet_keys* monero_wallet_keys::create_wallet_from_seed(const monero_wallet_config& config) {
+  wownero_wallet_keys* wownero_wallet_keys::create_wallet_from_seed(const wownero_wallet_config& config) {
 
     // validate config
     if (config.m_is_multisig != boost::none && config.m_is_multisig.get()) throw std::runtime_error("Restoring from multisig seed not supported");
@@ -116,7 +116,7 @@ namespace monero {
     if (config.m_seed_offset != boost::none && !config.m_seed_offset.get().empty()) spend_key_sk = cryptonote::decrypt_key(spend_key_sk, config.m_seed_offset.get());
 
     // initialize wallet account
-    monero_wallet_keys* wallet = new monero_wallet_keys();
+    wownero_wallet_keys* wallet = new wownero_wallet_keys();
     wallet->m_account = cryptonote::account_base{};
     wallet->m_account.generate(spend_key_sk, true, false);
 
@@ -133,15 +133,15 @@ namespace monero {
     return wallet;
   }
 
-  monero_wallet_keys* monero_wallet_keys::create_wallet_from_keys(const monero_wallet_config& config) {
+  wownero_wallet_keys* wownero_wallet_keys::create_wallet_from_keys(const wownero_wallet_config& config) {
 
     // validate and normalize config
-    monero_wallet_config config_normalized = config.copy();
+    wownero_wallet_config config_normalized = config.copy();
     if (config.m_network_type == boost::none) throw std::runtime_error("Must provide wallet network type");
     if (config.m_language == boost::none || config_normalized.m_language.get().empty()) config_normalized.m_language = "English";
     if (config.m_private_spend_key == boost::none) config_normalized.m_private_spend_key = std::string("");
     if (config.m_private_view_key == boost::none) config_normalized.m_private_view_key = std::string("");
-    if (!monero_utils::is_valid_language(config_normalized.m_language.get())) throw std::runtime_error("Unknown language: " + config_normalized.m_language.get());
+    if (!wownero_utils::is_valid_language(config_normalized.m_language.get())) throw std::runtime_error("Unknown language: " + config_normalized.m_language.get());
 
     // parse and validate private spend key
     crypto::secret_key spend_key_sk;
@@ -190,7 +190,7 @@ namespace monero {
     }
 
     // initialize wallet account
-    monero_wallet_keys* wallet = new monero_wallet_keys();
+    wownero_wallet_keys* wallet = new wownero_wallet_keys();
     if (has_spend_key && has_view_key) {
       wallet->m_account.create_from_keys(address_info.address, spend_key_sk, view_key_sk);
     } else if (has_spend_key) {
@@ -215,7 +215,7 @@ namespace monero {
     return wallet;
   }
 
-  std::vector<std::string> monero_wallet_keys::get_seed_languages() {
+  std::vector<std::string> wownero_wallet_keys::get_seed_languages() {
     std::vector<std::string> languages;
     crypto::ElectrumWords::get_language_list(languages, true);  // TODO: support getting names in language
     return languages;
@@ -223,52 +223,52 @@ namespace monero {
 
   // ----------------------------- WALLET METHODS -----------------------------
 
-  monero_wallet_keys::~monero_wallet_keys() {
-    MTRACE("~monero_wallet_keys()");
+  wownero_wallet_keys::~wownero_wallet_keys() {
+    MTRACE("~wownero_wallet_keys()");
     close();
   }
 
-  monero_version monero_wallet_keys::get_version() const {
-    monero_version version;
+  wownero_version wownero_wallet_keys::get_version() const {
+    wownero_version version;
     version.m_number = 65552; // same as monero-wallet-rpc v0.15.0.1 release
-    version.m_is_release = false; // TODO: could pull from MONERO_VERSION_IS_RELEASE in version.cpp
+    version.m_is_release = false; // TODO: could pull from wownero_VERSION_IS_RELEASE in version.cpp
     return version;
   }
 
-  std::string monero_wallet_keys::get_address(uint32_t account_idx, uint32_t subaddress_idx) const {
+  std::string wownero_wallet_keys::get_address(uint32_t account_idx, uint32_t subaddress_idx) const {
     hw::device &hwdev = m_account.get_device();
     cryptonote::subaddress_index index{account_idx, subaddress_idx};
     cryptonote::account_public_address address = hwdev.get_subaddress(m_account.get_keys(), index);
     return cryptonote::get_account_address_as_str(static_cast<cryptonote::network_type>(m_network_type), !index.is_zero(), address);
   }
 
-  monero_integrated_address monero_wallet_keys::get_integrated_address(const std::string& standard_address, const std::string& payment_id) const {
-    std::cout << "monero_wallet_keys::get_integrated_address()" << std::endl;
-    throw std::runtime_error("monero_wallet_keys::get_integrated_address() not implemented");
+  wownero_integrated_address wownero_wallet_keys::get_integrated_address(const std::string& standard_address, const std::string& payment_id) const {
+    std::cout << "wownero_wallet_keys::get_integrated_address()" << std::endl;
+    throw std::runtime_error("wownero_wallet_keys::get_integrated_address() not implemented");
   }
 
-  monero_integrated_address monero_wallet_keys::decode_integrated_address(const std::string& integrated_address) const {
-    std::cout << "monero_wallet_keys::decode_integrated_address()" << std::endl;
-    throw std::runtime_error("monero_wallet_keys::decode_integrated_address() not implemented");
+  wownero_integrated_address wownero_wallet_keys::decode_integrated_address(const std::string& integrated_address) const {
+    std::cout << "wownero_wallet_keys::decode_integrated_address()" << std::endl;
+    throw std::runtime_error("wownero_wallet_keys::decode_integrated_address() not implemented");
   }
 
-  monero_account monero_wallet_keys::get_account(uint32_t account_idx, bool include_subaddresses) const {
-    std::cout << "monero_wallet_keys::get_account()" << std::endl;
+  wownero_account wownero_wallet_keys::get_account(uint32_t account_idx, bool include_subaddresses) const {
+    std::cout << "wownero_wallet_keys::get_account()" << std::endl;
 
     if (include_subaddresses) {
-      std::string err = "monero_wallet_keys::get_account(account_idx, include_subaddresses) include_subaddresses must be false";
+      std::string err = "wownero_wallet_keys::get_account(account_idx, include_subaddresses) include_subaddresses must be false";
       std::cout << err << std::endl;
       throw std::runtime_error(err);
     }
 
     // build and return account
-    monero_account account;
+    wownero_account account;
     account.m_index = account_idx;
     account.m_primary_address = get_address(account_idx, 0);
     return account;
   }
 
-  std::vector<monero_subaddress> monero_wallet_keys::get_subaddresses(const uint32_t account_idx, const std::vector<uint32_t>& subaddress_indices) const {
+  std::vector<wownero_subaddress> wownero_wallet_keys::get_subaddresses(const uint32_t account_idx, const std::vector<uint32_t>& subaddress_indices) const {
 
     // must provide subaddress indices
     if (subaddress_indices.empty()) {
@@ -278,9 +278,9 @@ namespace monero {
     }
 
     // initialize subaddresses at indices
-    std::vector<monero_subaddress> subaddresses;
+    std::vector<wownero_subaddress> subaddresses;
     for (uint32_t subaddressIndicesIdx = 0; subaddressIndicesIdx < subaddress_indices.size(); subaddressIndicesIdx++) {
-      monero_subaddress subaddress;
+      wownero_subaddress subaddress;
       subaddress.m_account_index = account_idx;
       uint32_t subaddress_idx = subaddress_indices.at(subaddressIndicesIdx);
       subaddress.m_index = subaddress_idx;
@@ -291,24 +291,24 @@ namespace monero {
     return subaddresses;
   }
 
-  std::string monero_wallet_keys::sign_message(const std::string& msg, monero_message_signature_type signature_type, uint32_t account_idx, uint32_t subaddress_idx) const {
-    std::cout << "monero_wallet_keys::sign_message()" << std::endl;
-    throw std::runtime_error("monero_wallet_keys::sign_message() not implemented");
+  std::string wownero_wallet_keys::sign_message(const std::string& msg, wownero_message_signature_type signature_type, uint32_t account_idx, uint32_t subaddress_idx) const {
+    std::cout << "wownero_wallet_keys::sign_message()" << std::endl;
+    throw std::runtime_error("wownero_wallet_keys::sign_message() not implemented");
   }
 
-  monero_message_signature_result monero_wallet_keys::verify_message(const std::string& msg, const std::string& address, const std::string& signature) const {
-    std::cout << "monero_wallet_keys::verify_message()" << std::endl;
-    throw std::runtime_error("monero_wallet_keys::verify_message() not implemented");
+  wownero_message_signature_result wownero_wallet_keys::verify_message(const std::string& msg, const std::string& address, const std::string& signature) const {
+    std::cout << "wownero_wallet_keys::verify_message()" << std::endl;
+    throw std::runtime_error("wownero_wallet_keys::verify_message() not implemented");
   }
 
-  void monero_wallet_keys::close(bool save) {
+  void wownero_wallet_keys::close(bool save) {
     if (save) throw std::runtime_error("MoneroWalletKeys does not support saving");
     // no pointers to destroy
   }
 
   // ------------------------------- PRIVATE HELPERS ----------------------------
 
-  void monero_wallet_keys::init_common() {
+  void wownero_wallet_keys::init_common() {
     m_primary_address = m_account.get_public_address_str(static_cast<cryptonote::network_type>(m_network_type));
     const cryptonote::account_keys& keys = m_account.get_keys();
     m_pub_view_key = epee::string_tools::pod_to_hex(keys.m_account_address.m_view_public_key);

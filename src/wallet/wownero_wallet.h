@@ -52,23 +52,23 @@
 
 #pragma once
 
-#include "monero_wallet_model.h"
+#include "wownero_wallet_model.h"
 #include <vector>
 #include <set>
 
-using namespace monero;
+using namespace wownero;
 
 /**
  * Public library interface.
  */
-namespace monero {
+namespace wownero {
 
   // --------------------------------- LISTENERS ------------------------------
 
   /**
    * Interface to receive wallet notifications.
    */
-  class monero_wallet_listener {
+  class wownero_wallet_listener {
   public:
 
     /**
@@ -102,14 +102,14 @@ namespace monero {
      *
      * @param output - the received output
      */
-    virtual void on_output_received(const monero_output_wallet& output) {};
+    virtual void on_output_received(const wownero_output_wallet& output) {};
 
     /**
      * Invoked when the wallet spends an output.
      *
      * @param output - the spent output
      */
-    virtual void on_output_spent(const monero_output_wallet& output) {};
+    virtual void on_output_spent(const wownero_output_wallet& output) {};
   };
 
   // forward declaration of internal wallet2 listener
@@ -120,14 +120,14 @@ namespace monero {
   /**
    * Base wallet with default implementations.
    */
-  class monero_wallet {
+  class wownero_wallet {
 
   public:
 
     /**
      * Virtual destructor.
      */
-    virtual ~monero_wallet() {}
+    virtual ~wownero_wallet() {}
 
     /**
      * Indicates if the wallet is view-only, meaning it does have the private
@@ -155,7 +155,7 @@ namespace monero {
      *
      * @param connection is the connection to set
      */
-    virtual void set_daemon_connection(const boost::optional<monero_rpc_connection>& connection) {
+    virtual void set_daemon_connection(const boost::optional<wownero_rpc_connection>& connection) {
       throw std::runtime_error("set_daemon_connection() not supported");
     }
 
@@ -171,7 +171,7 @@ namespace monero {
      *
      * @return the wallet's daemon connection
      */
-    virtual boost::optional<monero_rpc_connection> get_daemon_connection() const {
+    virtual boost::optional<wownero_rpc_connection> get_daemon_connection() const {
       throw std::runtime_error("get_daemon_connection() not supported");
     }
 
@@ -216,7 +216,7 @@ namespace monero {
      *
      * @return the wallet's version
      */
-    virtual monero_version get_version() const {
+    virtual wownero_version get_version() const {
       throw std::runtime_error("get_version() not supported");
     }
 
@@ -234,7 +234,7 @@ namespace monero {
      *
      * @return the wallet's network type
      */
-    virtual monero_network_type get_network_type() const {
+    virtual wownero_network_type get_network_type() const {
       throw std::runtime_error("get_network_type() not supported");
     }
 
@@ -319,7 +319,7 @@ namespace monero {
      * @return the account and subaddress indices
      * @throws exception if address is not a wallet address
      */
-    virtual monero_subaddress get_address_index(const std::string& address) const {
+    virtual wownero_subaddress get_address_index(const std::string& address) const {
       throw std::runtime_error("get_address_index() not supported");
     }
 
@@ -330,7 +330,7 @@ namespace monero {
      * @param payment_id is the integrated addresse's payment id (defaults to randomly generating new payment id)
      * @return the integrated address
      */
-    virtual monero_integrated_address get_integrated_address(const std::string& standard_address = "", const std::string& payment_id = "") const {
+    virtual wownero_integrated_address get_integrated_address(const std::string& standard_address = "", const std::string& payment_id = "") const {
       throw std::runtime_error("get_integrated_address() not supported");
     }
 
@@ -340,7 +340,7 @@ namespace monero {
      * @param integrated_address is an integrated address to decode
      * @return the decoded integrated address including standard address and payment id
      */
-    virtual monero_integrated_address decode_integrated_address(const std::string& integrated_address) const {
+    virtual wownero_integrated_address decode_integrated_address(const std::string& integrated_address) const {
       throw std::runtime_error("decode_integrated_address() not supported");
     }
 
@@ -406,7 +406,7 @@ namespace monero {
      *
      * @param listener is the listener to receive wallet notifications
      */
-    virtual void add_listener(monero_wallet_listener& listener) {
+    virtual void add_listener(wownero_wallet_listener& listener) {
       throw std::runtime_error("add_listener() not supported");
     }
 
@@ -415,14 +415,14 @@ namespace monero {
      *
      * @param listener is the listener to unregister
      */
-    virtual void remove_listener(monero_wallet_listener& listener) {
+    virtual void remove_listener(wownero_wallet_listener& listener) {
       throw std::runtime_error("remove_listener() not supported");
     }
 
     /**
      * Get the listeners registered with the wallet.
      */
-    virtual std::set<monero_wallet_listener*> get_listeners() {
+    virtual std::set<wownero_wallet_listener*> get_listeners() {
       throw std::runtime_error("get_listeners() not supported");
     }
 
@@ -431,7 +431,7 @@ namespace monero {
      *
      * @return the sync result
      */
-    virtual monero_sync_result sync() {
+    virtual wownero_sync_result sync() {
       throw std::runtime_error("sync() not supported");
     }
 
@@ -441,7 +441,7 @@ namespace monero {
      * @param listener - listener to receive notifications during synchronization
      * @return the sync result
      */
-    virtual monero_sync_result sync(monero_wallet_listener& listener) {
+    virtual wownero_sync_result sync(wownero_wallet_listener& listener) {
       throw std::runtime_error("sync() not supported");
     }
 
@@ -451,7 +451,7 @@ namespace monero {
      * @param start_height is the start height to sync from (ignored if less than last processed block)
      * @return the sync result
      */
-    virtual monero_sync_result sync(uint64_t start_height) {
+    virtual wownero_sync_result sync(uint64_t start_height) {
       throw std::runtime_error("sync() not supported");
     }
 
@@ -462,7 +462,7 @@ namespace monero {
      * @param listener - listener to receive notifications during synchronization
      * @return the sync result
      */
-    virtual monero_sync_result sync(uint64_t start_height, monero_wallet_listener& listener) {
+    virtual wownero_sync_result sync(uint64_t start_height, wownero_wallet_listener& listener) {
       throw std::runtime_error("sync() not supported");
     }
 
@@ -578,9 +578,9 @@ namespace monero {
     /**
      * Get all accounts.
      *
-     * @return List<monero_account> are all accounts within the wallet
+     * @return List<wownero_account> are all accounts within the wallet
      */
-    virtual std::vector<monero_account> get_accounts() const {
+    virtual std::vector<wownero_account> get_accounts() const {
       return get_accounts(false, std::string(""));
     }
 
@@ -588,9 +588,9 @@ namespace monero {
      * Get all accounts.
      *
      * @param include_subaddresses specifies if subaddresses should be included
-     * @return List<monero_account> are all accounts
+     * @return List<wownero_account> are all accounts
      */
-    virtual std::vector<monero_account> get_accounts(bool include_subaddresses) const {
+    virtual std::vector<wownero_account> get_accounts(bool include_subaddresses) const {
       return get_accounts(include_subaddresses, "");
     }
 
@@ -598,9 +598,9 @@ namespace monero {
      * Get accounts with a given tag.
      *
      * @param tag is the tag for filtering accounts, all accounts if null
-     * @return List<monero_account> are all accounts for the wallet with the given tag
+     * @return List<wownero_account> are all accounts for the wallet with the given tag
      */
-    virtual std::vector<monero_account> get_accounts(const std::string& tag) const {
+    virtual std::vector<wownero_account> get_accounts(const std::string& tag) const {
       return get_accounts(false, tag);
     }
 
@@ -609,9 +609,9 @@ namespace monero {
      *
      * @param include_subaddresses specifies if subaddresses should be included
      * @param tag is the tag for filtering accounts, all accounts if null
-     * @return List<monero_account> are all accounts for the wallet with the given tag
+     * @return List<wownero_account> are all accounts for the wallet with the given tag
      */
-    virtual std::vector<monero_account> get_accounts(bool include_subaddresses, const std::string& tag) const {
+    virtual std::vector<wownero_account> get_accounts(bool include_subaddresses, const std::string& tag) const {
       throw std::runtime_error("get_accounts() not supported");
     }
 
@@ -621,7 +621,7 @@ namespace monero {
      * @param account_idx specifies the account to get
      * @return the retrieved account
      */
-    virtual monero_account get_account(uint32_t account_idx) const {
+    virtual wownero_account get_account(uint32_t account_idx) const {
       return get_account(account_idx, false);
     }
 
@@ -632,7 +632,7 @@ namespace monero {
      * @param include_subaddresses specifies if subaddresses should be included
      * @return the retrieved account
      */
-    virtual monero_account get_account(const uint32_t account_idx, bool include_subaddresses) const {
+    virtual wownero_account get_account(const uint32_t account_idx, bool include_subaddresses) const {
       throw std::runtime_error("get_account() not supported");
     }
 
@@ -642,7 +642,7 @@ namespace monero {
      * @param label specifies the label for the account's first subaddress (optional)
      * @return the created account
      */
-    virtual monero_account create_account(const std::string& label = "") {
+    virtual wownero_account create_account(const std::string& label = "") {
       throw std::runtime_error("create_account() not supported");
     }
 
@@ -650,9 +650,9 @@ namespace monero {
      * Get all subaddresses in an account.
      *
      * @param account_idx specifies the account to get subaddresses within
-     * @return List<monero_subaddress> are the retrieved subaddresses
+     * @return List<wownero_subaddress> are the retrieved subaddresses
      */
-    virtual std::vector<monero_subaddress> get_subaddresses(const uint32_t account_idx) const {
+    virtual std::vector<wownero_subaddress> get_subaddresses(const uint32_t account_idx) const {
       return get_subaddresses(account_idx, std::vector<uint32_t>());
     }
 
@@ -663,7 +663,7 @@ namespace monero {
      * @param subaddress_indices are specific subaddresses to get (optional)
      * @return the retrieved subaddresses
      */
-    virtual std::vector<monero_subaddress> get_subaddresses(const uint32_t account_idx, const std::vector<uint32_t>& subaddress_indices) const {
+    virtual std::vector<wownero_subaddress> get_subaddresses(const uint32_t account_idx, const std::vector<uint32_t>& subaddress_indices) const {
       throw std::runtime_error("get_subaddresses() not supported");
     }
 
@@ -674,7 +674,7 @@ namespace monero {
      * @param subaddress_idx specifies index of the subaddress within the account
      * @return the retrieved subaddress
      */
-    virtual monero_subaddress get_subaddress(const uint32_t account_idx, const uint32_t subaddress_idx) const {
+    virtual wownero_subaddress get_subaddress(const uint32_t account_idx, const uint32_t subaddress_idx) const {
       throw std::runtime_error("get_subaddress() not supported");
     }
 
@@ -685,7 +685,7 @@ namespace monero {
      * @param label specifies the the label for the subaddress (defaults to empty std::string)
      * @return the created subaddress
      */
-    virtual monero_subaddress create_subaddress(uint32_t account_idx, const std::string& label = "") {
+    virtual wownero_subaddress create_subaddress(uint32_t account_idx, const std::string& label = "") {
       throw std::runtime_error("create_subaddress() not supported");
     }
 
@@ -704,9 +704,9 @@ namespace monero {
      * Get all wallet transactions.  Wallet transactions contain one or more
      * transfers that are either incoming or outgoing to the wallet.
      *
-     * @return all wallet transactions (free memory using monero_utils::free)
+     * @return all wallet transactions (free memory using wownero_utils::free)
      */
-    virtual std::vector<std::shared_ptr<monero_tx_wallet>> get_txs() const {
+    virtual std::vector<std::shared_ptr<wownero_tx_wallet>> get_txs() const {
       throw std::runtime_error("get_txs() not supported");
     }
 
@@ -720,9 +720,9 @@ namespace monero {
      * not defined.
      *
      * @param query filters query results (optional)
-     * @return wallet transactions per the query (free memory using monero_utils::free)
+     * @return wallet transactions per the query (free memory using wownero_utils::free)
      */
-    virtual std::vector<std::shared_ptr<monero_tx_wallet>> get_txs(const monero_tx_query& query) const {
+    virtual std::vector<std::shared_ptr<wownero_tx_wallet>> get_txs(const wownero_tx_query& query) const {
       throw std::runtime_error("get_txs(query) not supported");
     }
 
@@ -734,15 +734,15 @@ namespace monero {
      * a subaddress within an account.  Transfers belong to transactions which
      * are stored on the blockchain.
      *
-     * Query results can be filtered by passing in a monero_transfer_query.
+     * Query results can be filtered by passing in a wownero_transfer_query.
      * Transfers must meet every criteria defined in the query in order to be
      * returned.  All filtering is optional and no filtering is applied when not
      * defined.
      *
      * @param query filters query results (optional)
-     * @return wallet transfers per the query (free memory using monero_utils::free)
+     * @return wallet transfers per the query (free memory using wownero_utils::free)
      */
-    virtual std::vector<std::shared_ptr<monero_transfer>> get_transfers(const monero_transfer_query& query) const {
+    virtual std::vector<std::shared_ptr<wownero_transfer>> get_transfers(const wownero_transfer_query& query) const {
       throw std::runtime_error("get_transfers() not supported");
     }
 
@@ -751,14 +751,14 @@ namespace monero {
      * (i.e. that the wallet can spend one time).  Outputs are part of
      * transactions which are stored in blocks on the blockchain.
      *
-     * Results can be configured by passing a monero_output_query.  Outputs must
+     * Results can be configured by passing a wownero_output_query.  Outputs must
      * meet every criteria defined in the query in order to be returned.  All
      * filtering is optional and no filtering is applied when not defined.
      *
      * @param query specifies query options (optional)
-     * @return wallet outputs per the query (free memory using monero_utils::free)
+     * @return wallet outputs per the query (free memory using wownero_utils::free)
      */
-    virtual std::vector<std::shared_ptr<monero_output_wallet>> get_outputs(const monero_output_query& query) const {
+    virtual std::vector<std::shared_ptr<wownero_output_wallet>> get_outputs(const wownero_output_query& query) const {
       throw std::runtime_error("get_outputs() not supported");
     }
 
@@ -788,7 +788,7 @@ namespace monero {
      * @param all - export all key images if true, else export key images since the last export
      * @return the wallet's signed key images
      */
-    virtual std::vector<std::shared_ptr<monero_key_image>> export_key_images(bool all = false) const {
+    virtual std::vector<std::shared_ptr<wownero_key_image>> export_key_images(bool all = false) const {
       throw std::runtime_error("export_key_images() not supported");
     }
 
@@ -798,7 +798,7 @@ namespace monero {
      * @param key_images are key images to import and verify (requires hex and signature)
      * @return results of the import
      */
-    virtual std::shared_ptr<monero_key_image_import_result> import_key_images(const std::vector<std::shared_ptr<monero_key_image>>& key_images) {
+    virtual std::shared_ptr<wownero_key_image_import_result> import_key_images(const std::vector<std::shared_ptr<wownero_key_image>>& key_images) {
       throw std::runtime_error("import_key_images() not supported");
     }
 
@@ -834,11 +834,11 @@ namespace monero {
      * Create a transaction to transfer funds from this wallet.
      *
      * @param config configures the transaction to create
-     * @return the created transaction (free memory using monero_utils::free)
+     * @return the created transaction (free memory using wownero_utils::free)
      */
-    virtual std::shared_ptr<monero_tx_wallet> create_tx(const monero_tx_config& config) {
+    virtual std::shared_ptr<wownero_tx_wallet> create_tx(const wownero_tx_config& config) {
       if (config.m_can_split != boost::none && config.m_can_split.get()) throw std::runtime_error("Cannot split transactions with create_tx(); use create_txs() instead");
-      monero_tx_config config_copy = monero_tx_config(config);
+      wownero_tx_config config_copy = wownero_tx_config(config);
       config_copy.m_can_split = false;
       return create_txs(config_copy)[0];
     }
@@ -847,9 +847,9 @@ namespace monero {
      * Create one or more transactions to transfer funds from this wallet.
      *
      * @param config configures the transactions to create
-     * @return the created transactions (free memory using monero_utils::free)
+     * @return the created transactions (free memory using wownero_utils::free)
      */
-    virtual std::vector<std::shared_ptr<monero_tx_wallet>> create_txs(const monero_tx_config& config) {
+    virtual std::vector<std::shared_ptr<wownero_tx_wallet>> create_txs(const wownero_tx_config& config) {
       throw std::runtime_error("create_txs() not supported");
     }
 
@@ -857,9 +857,9 @@ namespace monero {
      * Sweep unlocked funds according to the given config.
      *
      * @param config is the sweep configuration
-     * @return the created transactions (free memory using monero_utils::free)
+     * @return the created transactions (free memory using wownero_utils::free)
      */
-    virtual std::vector<std::shared_ptr<monero_tx_wallet>> sweep_unlocked(const monero_tx_config& config) {
+    virtual std::vector<std::shared_ptr<wownero_tx_wallet>> sweep_unlocked(const wownero_tx_config& config) {
       throw std::runtime_error("sweep_unlocked() not supported");
     }
 
@@ -867,9 +867,9 @@ namespace monero {
      * Sweep an output with a given key image.
      *
      * @param config configures the sweep transaction
-     * @return the created transaction (free memory using monero_utils::free)
+     * @return the created transaction (free memory using wownero_utils::free)
      */
-    virtual std::shared_ptr<monero_tx_wallet> sweep_output(const monero_tx_config& config) {
+    virtual std::shared_ptr<wownero_tx_wallet> sweep_output(const wownero_tx_config& config) {
       throw std::runtime_error("sweep_output() not supported");
     }
 
@@ -877,9 +877,9 @@ namespace monero {
      * Sweep all unmixable dust outputs back to the wallet to make them easier to spend and mix.
      *
      * @param relay specifies if the resulting transaction should be relayed (default false)
-     * @return the created transactions (free memory using monero_utils::free)
+     * @return the created transactions (free memory using wownero_utils::free)
      */
-    virtual std::vector<std::shared_ptr<monero_tx_wallet>> sweep_dust(bool relay = false) {
+    virtual std::vector<std::shared_ptr<wownero_tx_wallet>> sweep_dust(bool relay = false) {
       throw std::runtime_error("sweep_dust() not supported");
     }
 
@@ -901,7 +901,7 @@ namespace monero {
      * @param tx is the transaction to relay
      * @return the hash of the relayed tx
      */
-    virtual std::string relay_tx(const monero_tx_wallet& tx) {
+    virtual std::string relay_tx(const wownero_tx_wallet& tx) {
       return relay_tx(tx.m_metadata.get());
     }
 
@@ -911,9 +911,9 @@ namespace monero {
      * @param txs are the transactions to relay
      * @return the hashes of the relayed txs
      */
-    virtual std::vector<std::string> relay_txs(const std::vector<std::shared_ptr<monero_tx_wallet>>& txs) {
+    virtual std::vector<std::string> relay_txs(const std::vector<std::shared_ptr<wownero_tx_wallet>>& txs) {
       std::vector<std::string> tx_hexes;
-      for (const std::shared_ptr<monero_tx_wallet>& tx : txs) tx_hexes.push_back(tx->m_metadata.get());
+      for (const std::shared_ptr<wownero_tx_wallet>& tx : txs) tx_hexes.push_back(tx->m_metadata.get());
       return relay_txs(tx_hexes);
     }
 
@@ -933,7 +933,7 @@ namespace monero {
      * @param tx_set is a tx set containing unsigned or multisig tx hex
      * @return the tx set containing structured transactions
      */
-    virtual monero_tx_set describe_tx_set(const monero_tx_set& tx_set) {
+    virtual wownero_tx_set describe_tx_set(const wownero_tx_set& tx_set) {
       throw std::runtime_error("describe_tx_set() not supported");
     }
 
@@ -943,7 +943,7 @@ namespace monero {
      * @param unsigned_tx_hex is unsigned transaction hex from when the transactions were created
      * @return the signed transaction set
      */
-    virtual monero_tx_set sign_txs(const std::string& unsigned_tx_hex) {
+    virtual wownero_tx_set sign_txs(const std::string& unsigned_tx_hex) {
       throw std::runtime_error("sign_txs() not supported");
     }
 
@@ -966,7 +966,7 @@ namespace monero {
      * @param subaddress_idx - the subaddress index of the message signature (default 0)
      * @return the message signature
      */
-    virtual std::string sign_message(const std::string& msg, monero_message_signature_type signature_type, uint32_t account_idx = 0, uint32_t subaddress_idx = 0) const {
+    virtual std::string sign_message(const std::string& msg, wownero_message_signature_type signature_type, uint32_t account_idx = 0, uint32_t subaddress_idx = 0) const {
       throw std::runtime_error("sign_message() not supported");
     }
 
@@ -978,7 +978,7 @@ namespace monero {
      * @param signature - signature
      * @return the message signature result
      */
-    virtual monero_message_signature_result verify_message(const std::string& msg, const std::string& address, const std::string& signature) const {
+    virtual wownero_message_signature_result verify_message(const std::string& msg, const std::string& address, const std::string& signature) const {
       throw std::runtime_error("verify_message() not supported");
     }
 
@@ -1000,7 +1000,7 @@ namespace monero {
      * @param address is the destination public address of the transaction
      * @return the result of the check
      */
-    virtual std::shared_ptr<monero_check_tx> check_tx_key(const std::string& tx_hash, const std::string& tx_key, const std::string& address) const {
+    virtual std::shared_ptr<wownero_check_tx> check_tx_key(const std::string& tx_hash, const std::string& tx_key, const std::string& address) const {
       throw std::runtime_error("check_tx_key() not supported");
     }
 
@@ -1025,7 +1025,7 @@ namespace monero {
      * @param signature is the transaction signature to confirm
      * @return the result of the check
      */
-    virtual std::shared_ptr<monero_check_tx> check_tx_proof(const std::string& tx_hash, const std::string& address, const std::string& message, const std::string& signature) const {
+    virtual std::shared_ptr<wownero_check_tx> check_tx_proof(const std::string& tx_hash, const std::string& address, const std::string& message, const std::string& signature) const {
       throw std::runtime_error("check_tx_proof() not supported");
     }
 
@@ -1082,7 +1082,7 @@ namespace monero {
      * @param signature is the reserve proof signature to check
      * @return the result of checking the signature proof
      */
-    virtual std::shared_ptr<monero_check_reserve> check_reserve_proof(const std::string& address, const std::string& message, const std::string& signature) const {
+    virtual std::shared_ptr<wownero_check_reserve> check_reserve_proof(const std::string& address, const std::string& message, const std::string& signature) const {
       throw std::runtime_error("check_reserve_proof() not supported");
     }
 
@@ -1132,7 +1132,7 @@ namespace monero {
      * @param indices are indices of the entries to get
      * @return the address book entries
      */
-    virtual std::vector<monero_address_book_entry> get_address_book_entries(const std::vector<uint64_t>& indices) const {
+    virtual std::vector<wownero_address_book_entry> get_address_book_entries(const std::vector<uint64_t>& indices) const {
       throw std::runtime_error("get_address_book_entries() not supported");
     }
 
@@ -1175,7 +1175,7 @@ namespace monero {
      * @param config specifies configuration for a potential tx
      * @return is the payment uri
      */
-    virtual std::string get_payment_uri(const monero_tx_config& config) const {
+    virtual std::string get_payment_uri(const wownero_tx_config& config) const {
       throw std::runtime_error("get_payment_uri() not supported");
     }
 
@@ -1185,7 +1185,7 @@ namespace monero {
      * @param uri is the payment uri to parse
      * @return the tx configuration parsed from the uri
      */
-    virtual std::shared_ptr<monero_tx_config> parse_payment_uri(const std::string& uri) const {
+    virtual std::shared_ptr<wownero_tx_config> parse_payment_uri(const std::string& uri) const {
       throw std::runtime_error("parse_payment_uri() not supported");
     }
 
@@ -1260,7 +1260,7 @@ namespace monero {
      *
      * @return multisig info about this wallet
      */
-    virtual monero_multisig_info get_multisig_info() const {
+    virtual wownero_multisig_info get_multisig_info() const {
       throw std::runtime_error("get_multisig_info() not supported");
     }
 
@@ -1295,7 +1295,7 @@ namespace monero {
      * @param password is the wallet's password // TODO monero-project: redundant? wallet is created with password
      * @return the result which has the multisig's address xor this wallet's multisig hex to share with participants iff not done
      */
-    virtual monero_multisig_init_result exchange_multisig_keys(const std::vector<std::string>& mutisig_hexes, const std::string& password) {
+    virtual wownero_multisig_init_result exchange_multisig_keys(const std::vector<std::string>& mutisig_hexes, const std::string& password) {
       throw std::runtime_error("exchange_multisig_keys() not supported");
     }
 
@@ -1328,8 +1328,8 @@ namespace monero {
      * @param multisig_tx_hex is the hex shared among the multisig transactions when they were created
      * @return the result of signing the multisig transactions
      */
-    virtual monero_multisig_sign_result sign_multisig_tx_hex(const std::string& multisig_tx_hex) {
-      throw std::runtime_error("monero_multisig_sign_result() not supported");
+    virtual wownero_multisig_sign_result sign_multisig_tx_hex(const std::string& multisig_tx_hex) {
+      throw std::runtime_error("wownero_multisig_sign_result() not supported");
     }
 
     /**

@@ -52,20 +52,20 @@
 
 #pragma once
 
-#include "monero_wallet.h"
+#include "wownero_wallet.h"
 #include "cryptonote_basic/account.h"
 
-using namespace monero;
+using namespace wownero;
 
 /**
  * Public library interface.
  */
-namespace monero {
+namespace wownero {
 
   /**
    * Implements a Monero wallet to provide basic key management.
    */
-  class monero_wallet_keys : public monero_wallet {
+  class wownero_wallet_keys : public wownero_wallet {
 
   public:
 
@@ -76,21 +76,21 @@ namespace monero {
      *
      * @param config is the wallet configuration (network type and language)
      */
-    static monero_wallet_keys* create_wallet_random(const monero_wallet_config& config);
+    static wownero_wallet_keys* create_wallet_random(const wownero_wallet_config& config);
 
     /**
      * Create a wallet from an existing mnemonic phrase or seed.
      *
      * @param config is the wallet configuration (network type, seed, seed offset, isMultisig)
      */
-    static monero_wallet_keys* create_wallet_from_seed(const monero_wallet_config& config);
+    static wownero_wallet_keys* create_wallet_from_seed(const wownero_wallet_config& config);
 
     /**
      * Create a wallet from an address, view key, and spend key.
      * 
      * @param config is the wallet configuration (network type, address, view key, spend key, language)
      */
-    static monero_wallet_keys* create_wallet_from_keys(const monero_wallet_config& config);
+    static wownero_wallet_keys* create_wallet_from_keys(const wownero_wallet_config& config);
 
     /**
      * Get a list of available languages for the wallet's seed.
@@ -104,14 +104,14 @@ namespace monero {
     /**
      * Destruct the wallet.
      */
-    ~monero_wallet_keys();
+    ~wownero_wallet_keys();
 
     /**
      * Supported wallet methods.
      */
     bool is_view_only() const override { return m_is_view_only; }
-    monero_version get_version() const override;
-    monero_network_type get_network_type() const override { return m_network_type; }
+    wownero_version get_version() const override;
+    wownero_network_type get_network_type() const override { return m_network_type; }
     std::string get_seed() const override { return m_seed; }
     std::string get_seed_language() const override { return m_language; }
     std::string get_private_view_key() const override { return m_prv_view_key; }
@@ -120,19 +120,19 @@ namespace monero {
     std::string get_public_spend_key() const override { return m_pub_spend_key; }
     std::string get_primary_address() const override { return m_primary_address; }
     std::string get_address(const uint32_t account_idx, const uint32_t subaddress_idx) const override;
-    monero_integrated_address get_integrated_address(const std::string& standard_address = "", const std::string& payment_id = "") const override;
-    monero_integrated_address decode_integrated_address(const std::string& integrated_address) const override;
-    monero_account get_account(const uint32_t account_idx, bool include_subaddresses) const override;
-    std::vector<monero_subaddress> get_subaddresses(const uint32_t account_idx, const std::vector<uint32_t>& subaddress_indices) const override;
-    std::string sign_message(const std::string& msg, monero_message_signature_type signature_type, uint32_t account_idx = 0, uint32_t subaddress_idx = 0) const override;
-    monero_message_signature_result verify_message(const std::string& msg, const std::string& address, const std::string& signature) const override;
+    wownero_integrated_address get_integrated_address(const std::string& standard_address = "", const std::string& payment_id = "") const override;
+    wownero_integrated_address decode_integrated_address(const std::string& integrated_address) const override;
+    wownero_account get_account(const uint32_t account_idx, bool include_subaddresses) const override;
+    std::vector<wownero_subaddress> get_subaddresses(const uint32_t account_idx, const std::vector<uint32_t>& subaddress_indices) const override;
+    std::string sign_message(const std::string& msg, wownero_message_signature_type signature_type, uint32_t account_idx = 0, uint32_t subaddress_idx = 0) const override;
+    wownero_message_signature_result verify_message(const std::string& msg, const std::string& address, const std::string& signature) const override;
     void close(bool save = false) override;
 
     // --------------------------------- PRIVATE --------------------------------
 
   private:
     bool m_is_view_only;
-    monero_network_type m_network_type;
+    wownero_network_type m_network_type;
     cryptonote::account_base m_account;
     std::string m_seed;
     std::string m_language;

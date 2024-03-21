@@ -52,10 +52,10 @@
 
 #pragma once
 
-#ifndef monero_utils_h
-#define monero_utils_h
+#ifndef wownero_utils_h
+#define wownero_utils_h
 
-#include "wallet/monero_wallet_model.h"
+#include "wallet/wownero_wallet_model.h"
 #include "cryptonote_basic/cryptonote_basic.h"
 #include "serialization/keyvalue_serialization.h" // TODO: consolidate with other binary deps?
 #include "storages/portable_storage.h"
@@ -63,7 +63,7 @@
 /**
  * Collection of utilities for the Monero library.
  */
-namespace monero_utils
+namespace wownero_utils
 {
   using namespace cryptonote;
 
@@ -75,11 +75,11 @@ namespace monero_utils
 
   void set_log_level(int level);
   void configure_logging(const std::string& path, bool console);
-  monero_integrated_address get_integrated_address(monero_network_type network_type, const std::string& standard_address, const std::string& payment_id);
-  bool is_valid_address(const std::string& address, monero_network_type network_type);
+  wownero_integrated_address get_integrated_address(wownero_network_type network_type, const std::string& standard_address, const std::string& payment_id);
+  bool is_valid_address(const std::string& address, wownero_network_type network_type);
   bool is_valid_private_view_key(const std::string& private_view_key);
   bool is_valid_private_spend_key(const std::string& private_spend_key);
-  void validate_address(const std::string& address, monero_network_type network_type);
+  void validate_address(const std::string& address, wownero_network_type network_type);
   void validate_private_view_key(const std::string& private_view_key);
   void validate_private_spend_key(const std::string& private_spend_key);
   void json_to_binary(const std::string &json, std::string &bin);
@@ -104,7 +104,7 @@ namespace monero_utils
   void add_json_member(std::string key, std::string val, rapidjson::Document::AllocatorType& allocator, rapidjson::Value& root, rapidjson::Value& field);
   void add_json_member(std::string key, bool val, rapidjson::Document::AllocatorType& allocator, rapidjson::Value& root);
 
-  // TODO: template implementation here, could move to monero_utils.hpp per https://stackoverflow.com/questions/3040480/c-template-function-compiles-in-header-but-not-implementation
+  // TODO: template implementation here, could move to wownero_utils.hpp per https://stackoverflow.com/questions/3040480/c-template-function-compiles-in-header-but-not-implementation
   template <class T> rapidjson::Value to_rapidjson_val(rapidjson::Document::AllocatorType& allocator, const std::vector<std::shared_ptr<T>>& vals) {
     rapidjson::Value value_arr(rapidjson::kArrayType);
     for (const auto& val : vals) {
@@ -113,7 +113,7 @@ namespace monero_utils
     return value_arr;
   }
 
-  // TODO: template implementation here, could move to monero_utils.hpp per https://stackoverflow.com/questions/3040480/c-template-function-compiles-in-header-but-not-implementation
+  // TODO: template implementation here, could move to wownero_utils.hpp per https://stackoverflow.com/questions/3040480/c-template-function-compiles-in-header-but-not-implementation
   template <class T> rapidjson::Value to_rapidjson_val(rapidjson::Document::AllocatorType& allocator, const std::vector<T>& vals) {
     rapidjson::Value value_arr(rapidjson::kArrayType);
     for (const auto& val : vals) {
@@ -150,16 +150,16 @@ namespace monero_utils
    * @param cn_block is the block to convert
    * @return a block in this library's native model
    */
-  std::shared_ptr<monero_block> cn_block_to_block(const cryptonote::block& cn_block);
+  std::shared_ptr<wownero_block> cn_block_to_block(const cryptonote::block& cn_block);
 
   /**
    * Convert a cryptonote::transaction to a transaction in this library's
    * native model.
    *
    * @param cn_tx is the transaction to convert
-   * @param init_as_tx_wallet specifies if a monero_tx xor monero_tx_wallet should be initialized
+   * @param init_as_tx_wallet specifies if a wownero_tx xor wownero_tx_wallet should be initialized
    */
-  std::shared_ptr<monero_tx> cn_tx_to_tx(const cryptonote::transaction& cn_tx, bool init_as_tx_wallet = false);
+  std::shared_ptr<wownero_tx> cn_tx_to_tx(const cryptonote::transaction& cn_tx, bool init_as_tx_wallet = false);
 
   /**
    * Modified from core_rpc_server.cpp to return a std::string.
@@ -177,17 +177,17 @@ namespace monero_utils
 
   // ----------------------------- GATHER BLOCKS ------------------------------
 
-  static std::vector<std::shared_ptr<monero_block>> get_blocks_from_txs(std::vector<std::shared_ptr<monero_tx_wallet>> txs) {
-    std::shared_ptr<monero_block> unconfirmed_block = nullptr; // placeholder for unconfirmed txs
-    std::vector<std::shared_ptr<monero_block>> blocks;
-    std::unordered_set<std::shared_ptr<monero_block>> seen_block_ptrs;
-    for (const std::shared_ptr<monero_tx_wallet>& tx : txs) {
+  static std::vector<std::shared_ptr<wownero_block>> get_blocks_from_txs(std::vector<std::shared_ptr<wownero_tx_wallet>> txs) {
+    std::shared_ptr<wownero_block> unconfirmed_block = nullptr; // placeholder for unconfirmed txs
+    std::vector<std::shared_ptr<wownero_block>> blocks;
+    std::unordered_set<std::shared_ptr<wownero_block>> seen_block_ptrs;
+    for (const std::shared_ptr<wownero_tx_wallet>& tx : txs) {
       if (tx->m_block == boost::none) {
-        if (unconfirmed_block == nullptr) unconfirmed_block = std::make_shared<monero_block>();
+        if (unconfirmed_block == nullptr) unconfirmed_block = std::make_shared<wownero_block>();
         tx->m_block = unconfirmed_block;
         unconfirmed_block->m_txs.push_back(tx);
       }
-      std::unordered_set<std::shared_ptr<monero_block>>::const_iterator got = seen_block_ptrs.find(tx->m_block.get());
+      std::unordered_set<std::shared_ptr<wownero_block>>::const_iterator got = seen_block_ptrs.find(tx->m_block.get());
       if (got == seen_block_ptrs.end()) {
         seen_block_ptrs.insert(tx->m_block.get());
         blocks.push_back(tx->m_block.get());
@@ -196,18 +196,18 @@ namespace monero_utils
     return blocks;
   }
 
-  static std::vector<std::shared_ptr<monero_block>> get_blocks_from_transfers(std::vector<std::shared_ptr<monero_transfer>> transfers) {
-    std::shared_ptr<monero_block> unconfirmed_block = nullptr; // placeholder for unconfirmed txs in return json
-    std::vector<std::shared_ptr<monero_block>> blocks;
-    std::unordered_set<std::shared_ptr<monero_block>> seen_block_ptrs;
+  static std::vector<std::shared_ptr<wownero_block>> get_blocks_from_transfers(std::vector<std::shared_ptr<wownero_transfer>> transfers) {
+    std::shared_ptr<wownero_block> unconfirmed_block = nullptr; // placeholder for unconfirmed txs in return json
+    std::vector<std::shared_ptr<wownero_block>> blocks;
+    std::unordered_set<std::shared_ptr<wownero_block>> seen_block_ptrs;
     for (auto const& transfer : transfers) {
-      std::shared_ptr<monero_tx_wallet> tx = transfer->m_tx;
+      std::shared_ptr<wownero_tx_wallet> tx = transfer->m_tx;
       if (tx->m_block == boost::none) {
-        if (unconfirmed_block == nullptr) unconfirmed_block = std::make_shared<monero_block>();
+        if (unconfirmed_block == nullptr) unconfirmed_block = std::make_shared<wownero_block>();
         tx->m_block = unconfirmed_block;
         unconfirmed_block->m_txs.push_back(tx);
       }
-      std::unordered_set<std::shared_ptr<monero_block>>::const_iterator got = seen_block_ptrs.find(tx->m_block.get());
+      std::unordered_set<std::shared_ptr<wownero_block>>::const_iterator got = seen_block_ptrs.find(tx->m_block.get());
       if (got == seen_block_ptrs.end()) {
         seen_block_ptrs.insert(tx->m_block.get());
         blocks.push_back(tx->m_block.get());
@@ -216,13 +216,13 @@ namespace monero_utils
     return blocks;
   }
 
-  static std::vector<std::shared_ptr<monero_block>> get_blocks_from_outputs(std::vector<std::shared_ptr<monero_output_wallet>> outputs) {
-    std::vector<std::shared_ptr<monero_block>> blocks;
-    std::unordered_set<std::shared_ptr<monero_block>> seen_block_ptrs;
+  static std::vector<std::shared_ptr<wownero_block>> get_blocks_from_outputs(std::vector<std::shared_ptr<wownero_output_wallet>> outputs) {
+    std::vector<std::shared_ptr<wownero_block>> blocks;
+    std::unordered_set<std::shared_ptr<wownero_block>> seen_block_ptrs;
     for (auto const& output : outputs) {
-      std::shared_ptr<monero_tx_wallet> tx = std::static_pointer_cast<monero_tx_wallet>(output->m_tx);
+      std::shared_ptr<wownero_tx_wallet> tx = std::static_pointer_cast<wownero_tx_wallet>(output->m_tx);
       if (tx->m_block == boost::none) throw std::runtime_error("Need to handle unconfirmed output");
-      std::unordered_set<std::shared_ptr<monero_block>>::const_iterator got = seen_block_ptrs.find(*tx->m_block);
+      std::unordered_set<std::shared_ptr<wownero_block>>::const_iterator got = seen_block_ptrs.find(*tx->m_block);
       if (got == seen_block_ptrs.end()) {
         seen_block_ptrs.insert(*tx->m_block);
         blocks.push_back(*tx->m_block);
@@ -233,21 +233,21 @@ namespace monero_utils
 
   // ------------------------------ FREE MEMORY -------------------------------
 
-  static void free(std::shared_ptr<monero_block> block) {
-    for (std::shared_ptr<monero_tx>& tx : block->m_txs) {
+  static void free(std::shared_ptr<wownero_block> block) {
+    for (std::shared_ptr<wownero_tx>& tx : block->m_txs) {
       tx->m_block->reset();
-      monero_tx_wallet* tx_wallet = dynamic_cast<monero_tx_wallet*>(tx.get());
+      wownero_tx_wallet* tx_wallet = dynamic_cast<wownero_tx_wallet*>(tx.get());
       if (tx_wallet != nullptr) {
         if (tx_wallet->m_tx_set != boost::none) tx_wallet->m_tx_set->reset();
         if (tx_wallet->m_outgoing_transfer != boost::none) tx_wallet->m_outgoing_transfer.get()->m_tx.reset();
-        for (std::shared_ptr<monero_transfer> transfer : tx_wallet->m_incoming_transfers) transfer->m_tx.reset();
-        for (std::shared_ptr<monero_output> output : tx_wallet->m_outputs) output->m_tx.reset();
-        for (std::shared_ptr<monero_output> input : tx_wallet->m_inputs) {
+        for (std::shared_ptr<wownero_transfer> transfer : tx_wallet->m_incoming_transfers) transfer->m_tx.reset();
+        for (std::shared_ptr<wownero_output> output : tx_wallet->m_outputs) output->m_tx.reset();
+        for (std::shared_ptr<wownero_output> input : tx_wallet->m_inputs) {
           input->m_key_image.reset();
           input->m_tx.reset();
         }
       }
-      monero_tx_query* tx_query = dynamic_cast<monero_tx_query*>(tx.get());
+      wownero_tx_query* tx_query = dynamic_cast<wownero_tx_query*>(tx.get());
       if (tx_query != nullptr) {
         if (tx_query->m_transfer_query != boost::none) {
           tx_query->m_transfer_query.get()->m_tx_query->reset();
@@ -262,29 +262,29 @@ namespace monero_utils
     block.reset();
   }
 
-  static void free(std::vector<std::shared_ptr<monero_block>> blocks) {
-    for (std::shared_ptr<monero_block>& block : blocks) monero_utils::free(block);
+  static void free(std::vector<std::shared_ptr<wownero_block>> blocks) {
+    for (std::shared_ptr<wownero_block>& block : blocks) wownero_utils::free(block);
   }
 
-  static void free(std::shared_ptr<monero_tx> tx) {
+  static void free(std::shared_ptr<wownero_tx> tx) {
     if (tx->m_block == boost::none) {
-      std::shared_ptr<monero_block> block = std::make_shared<monero_block>();
+      std::shared_ptr<wownero_block> block = std::make_shared<wownero_block>();
       tx->m_block = block;
       block->m_txs.push_back(tx);
     }
-    monero_utils::free(tx->m_block.get());
+    wownero_utils::free(tx->m_block.get());
   }
 
-  static void free(std::vector<std::shared_ptr<monero_tx_wallet>> txs) {
-    return monero_utils::free(monero_utils::get_blocks_from_txs(txs));
+  static void free(std::vector<std::shared_ptr<wownero_tx_wallet>> txs) {
+    return wownero_utils::free(wownero_utils::get_blocks_from_txs(txs));
   }
 
-  static void free(std::vector<std::shared_ptr<monero_transfer>> transfers) {
-    return monero_utils::free(monero_utils::get_blocks_from_transfers(transfers));
+  static void free(std::vector<std::shared_ptr<wownero_transfer>> transfers) {
+    return wownero_utils::free(wownero_utils::get_blocks_from_transfers(transfers));
   }
 
-  static void free(std::vector<std::shared_ptr<monero_output_wallet>> outputs) {
-    return monero_utils::free(monero_utils::get_blocks_from_outputs(outputs));
+  static void free(std::vector<std::shared_ptr<wownero_output_wallet>> outputs) {
+    return wownero_utils::free(wownero_utils::get_blocks_from_outputs(outputs));
   }
 }
-#endif /* monero_utils_h */
+#endif /* wownero_utils_h */

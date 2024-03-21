@@ -50,7 +50,7 @@
  * Parts of this file are originally copyright (c) 2012-2013 The Cryptonote developers
  */
 
-#include "monero_utils.h"
+#include "wownero_utils.h"
 #include "rpc/core_rpc_server_commands_defs.h"
 #include "storages/portable_storage_template_helper.h"
 #include "cryptonote_basic/cryptonote_format_utils.h"
@@ -60,19 +60,19 @@
 #include "byte_stream.h"
 
 using namespace cryptonote;
-using namespace monero_utils;
+using namespace wownero_utils;
 
-void monero_utils::set_log_level(int level) {
+void wownero_utils::set_log_level(int level) {
   mlog_set_log_level(level);
 }
 
-void monero_utils::configure_logging(const std::string& path, bool console) {
+void wownero_utils::configure_logging(const std::string& path, bool console) {
   mlog_configure(path, console);
 }
 
 // --------------------------- VALIDATION UTILS -------------------------------
 
-monero_integrated_address monero_utils::get_integrated_address(monero_network_type network_type, const std::string& standard_address, const std::string& payment_id) {
+wownero_integrated_address wownero_utils::get_integrated_address(wownero_network_type network_type, const std::string& standard_address, const std::string& payment_id) {
 
   // parse and validate address
   cryptonote::address_parse_info address_info;
@@ -90,14 +90,14 @@ monero_integrated_address monero_utils::get_integrated_address(monero_network_ty
   }
 
   // build integrated address
-  monero_integrated_address integrated_address;
+  wownero_integrated_address integrated_address;
   integrated_address.m_integrated_address = cryptonote::get_account_integrated_address_as_str(static_cast<cryptonote::network_type>(network_type), address_info.address, payment_id_h8);
   integrated_address.m_standard_address = standard_address;
   integrated_address.m_payment_id = epee::string_tools::pod_to_hex(payment_id_h8);
   return integrated_address;
 }
 
-bool monero_utils::is_valid_address(const std::string& address, monero_network_type network_type) {
+bool wownero_utils::is_valid_address(const std::string& address, wownero_network_type network_type) {
   try {
     validate_address(address, network_type);
     return true;
@@ -106,7 +106,7 @@ bool monero_utils::is_valid_address(const std::string& address, monero_network_t
   }
 }
 
-bool monero_utils::is_valid_private_view_key(const std::string& private_view_key) {
+bool wownero_utils::is_valid_private_view_key(const std::string& private_view_key) {
   try {
     validate_private_view_key(private_view_key);
     return true;
@@ -115,7 +115,7 @@ bool monero_utils::is_valid_private_view_key(const std::string& private_view_key
   }
 }
 
-bool monero_utils::is_valid_private_spend_key(const std::string& private_spend_key) {
+bool wownero_utils::is_valid_private_spend_key(const std::string& private_spend_key) {
   try {
     validate_private_spend_key(private_spend_key);
     return true;
@@ -124,12 +124,12 @@ bool monero_utils::is_valid_private_spend_key(const std::string& private_spend_k
   }
 }
 
-void monero_utils::validate_address(const std::string& address, monero_network_type network_type) {
+void wownero_utils::validate_address(const std::string& address, wownero_network_type network_type) {
   cryptonote::address_parse_info info;
   if (!get_account_address_from_str(info, static_cast<cryptonote::network_type>(network_type), address)) throw std::runtime_error("Invalid address");
 }
 
-void monero_utils::validate_private_view_key(const std::string& private_view_key) {
+void wownero_utils::validate_private_view_key(const std::string& private_view_key) {
   if (private_view_key.length() != 64) throw std::runtime_error("private view key expected to be 64 hex characters");
   cryptonote::blobdata private_view_key_data;
   if (!epee::string_tools::parse_hexstr_to_binbuff(private_view_key, private_view_key_data) || private_view_key_data.size() != sizeof(crypto::secret_key)) {
@@ -137,7 +137,7 @@ void monero_utils::validate_private_view_key(const std::string& private_view_key
   }
 }
 
-void monero_utils::validate_private_spend_key(const std::string& private_spend_key) {
+void wownero_utils::validate_private_spend_key(const std::string& private_spend_key) {
   if (private_spend_key.length() != 64) throw std::runtime_error("private spend key expected to be 64 hex characters");
   cryptonote::blobdata private_spend_key_data;
   if (!epee::string_tools::parse_hexstr_to_binbuff(private_spend_key, private_spend_key_data) || private_spend_key_data.size() != sizeof(crypto::secret_key)) {
@@ -147,7 +147,7 @@ void monero_utils::validate_private_spend_key(const std::string& private_spend_k
 
 // -------------------------- BINARY SERIALIZATION ----------------------------
 
-void monero_utils::json_to_binary(const std::string &json, std::string &bin) {
+void wownero_utils::json_to_binary(const std::string &json, std::string &bin) {
   epee::serialization::portable_storage ps;
   ps.load_from_json(json);
   epee::byte_stream bs;
@@ -155,13 +155,13 @@ void monero_utils::json_to_binary(const std::string &json, std::string &bin) {
   bin = std::string((char*) bs.data(), bs.size());
 }
 
-void monero_utils::binary_to_json(const std::string &bin, std::string &json) {
+void wownero_utils::binary_to_json(const std::string &bin, std::string &json) {
   epee::serialization::portable_storage ps;
   ps.load_from_binary(bin);
   ps.dump_as_json(json);
 }
 
-void monero_utils::binary_blocks_to_json(const std::string &bin, std::string &json) {
+void wownero_utils::binary_blocks_to_json(const std::string &bin, std::string &json) {
 
   // load binary rpc response to struct
   cryptonote::COMMAND_RPC_GET_BLOCKS_BY_HEIGHT::response resp_struct;
@@ -193,8 +193,8 @@ void monero_utils::binary_blocks_to_json(const std::string &bin, std::string &js
 
         // add tx node to txs node
         boost::property_tree::ptree txNode;
-        //MTRACE("PRUNED:\n" << monero_utils::get_pruned_tx_json(tx));
-        txNode.put("", monero_utils::get_pruned_tx_json(tx)); // TODO: no pretty print
+        //MTRACE("PRUNED:\n" << wownero_utils::get_pruned_tx_json(tx));
+        txNode.put("", wownero_utils::get_pruned_tx_json(tx)); // TODO: no pretty print
         txs_node.push_back(std::make_pair("", txNode));
       } else {
         throw std::runtime_error("failed to parse tx blob at index " + std::to_string(txIdx));
@@ -215,20 +215,20 @@ void monero_utils::binary_blocks_to_json(const std::string &bin, std::string &js
 
 // ------------------------------- RAPIDJSON ----------------------------------
 
-std::string monero_utils::serialize(const rapidjson::Document& doc) {
+std::string wownero_utils::serialize(const rapidjson::Document& doc) {
   rapidjson::StringBuffer buffer;
   rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
   doc.Accept(writer);
   return buffer.GetString();
 }
 
-void monero_utils::add_json_member(std::string key, std::string val, rapidjson::Document::AllocatorType& allocator, rapidjson::Value& root, rapidjson::Value& field) {
+void wownero_utils::add_json_member(std::string key, std::string val, rapidjson::Document::AllocatorType& allocator, rapidjson::Value& root, rapidjson::Value& field) {
   rapidjson::Value field_key(key.c_str(), key.size(), allocator);
   field.SetString(val.c_str(), val.size(), allocator);
   root.AddMember(field_key, field, allocator);
 }
 
-void monero_utils::add_json_member(std::string key, bool val, rapidjson::Document::AllocatorType& allocator, rapidjson::Value& root) {
+void wownero_utils::add_json_member(std::string key, bool val, rapidjson::Document::AllocatorType& allocator, rapidjson::Value& root) {
   rapidjson::Value field_key(key.c_str(), key.size(), allocator);
   if (val) {
     rapidjson::Value field_val(rapidjson::kTrueType);
@@ -239,7 +239,7 @@ void monero_utils::add_json_member(std::string key, bool val, rapidjson::Documen
   }
 }
 
-rapidjson::Value monero_utils::to_rapidjson_val(rapidjson::Document::AllocatorType& allocator, const std::vector<std::string>& strs) {
+rapidjson::Value wownero_utils::to_rapidjson_val(rapidjson::Document::AllocatorType& allocator, const std::vector<std::string>& strs) {
   rapidjson::Value value_arr(rapidjson::kArrayType);
   rapidjson::Value value_str(rapidjson::kStringType);
   for (const std::string& str : strs) {
@@ -249,7 +249,7 @@ rapidjson::Value monero_utils::to_rapidjson_val(rapidjson::Document::AllocatorTy
   return value_arr;
 }
 
-rapidjson::Value monero_utils::to_rapidjson_val(rapidjson::Document::AllocatorType& allocator, const std::vector<uint8_t>& nums) {
+rapidjson::Value wownero_utils::to_rapidjson_val(rapidjson::Document::AllocatorType& allocator, const std::vector<uint8_t>& nums) {
   rapidjson::Value value_arr(rapidjson::kArrayType);
   rapidjson::Value value_num(rapidjson::kNumberType);
   for (const auto& num : nums) {
@@ -260,7 +260,7 @@ rapidjson::Value monero_utils::to_rapidjson_val(rapidjson::Document::AllocatorTy
 }
 
 // TODO: remove these redundant implementations for different sizes?
-rapidjson::Value monero_utils::to_rapidjson_val(rapidjson::Document::AllocatorType& allocator, const std::vector<uint32_t>& nums) {
+rapidjson::Value wownero_utils::to_rapidjson_val(rapidjson::Document::AllocatorType& allocator, const std::vector<uint32_t>& nums) {
   rapidjson::Value value_arr(rapidjson::kArrayType);
   rapidjson::Value value_num(rapidjson::kNumberType);
   for (const auto& num : nums) {
@@ -270,7 +270,7 @@ rapidjson::Value monero_utils::to_rapidjson_val(rapidjson::Document::AllocatorTy
   return value_arr;
 }
 
-rapidjson::Value monero_utils::to_rapidjson_val(rapidjson::Document::AllocatorType& allocator, const std::vector<uint64_t>& nums) {
+rapidjson::Value wownero_utils::to_rapidjson_val(rapidjson::Document::AllocatorType& allocator, const std::vector<uint64_t>& nums) {
   rapidjson::Value value_arr(rapidjson::kArrayType);
   rapidjson::Value value_num(rapidjson::kNumberType);
   for (const auto& num : nums) {
@@ -282,14 +282,14 @@ rapidjson::Value monero_utils::to_rapidjson_val(rapidjson::Document::AllocatorTy
 
 // ------------------------ PROPERTY TREES ---------------------------
 
-std::string monero_utils::serialize(const boost::property_tree::ptree& node) {
+std::string wownero_utils::serialize(const boost::property_tree::ptree& node) {
   std::stringstream ss;
   boost::property_tree::write_json(ss, node, false);
   std::string str = ss.str();
   return str.substr(0, str.size() - 1); // strip newline
 }
 
-void monero_utils::deserialize(const std::string& json, boost::property_tree::ptree& root) {
+void wownero_utils::deserialize(const std::string& json, boost::property_tree::ptree& root) {
   std::istringstream iss = json.empty() ? std::istringstream() : std::istringstream(json);
   try {
     boost::property_tree::read_json(iss, root);
@@ -300,7 +300,7 @@ void monero_utils::deserialize(const std::string& json, boost::property_tree::pt
 
 // ----------------------------------------------------------------------------
 
-bool monero_utils::is_valid_language(const std::string& language) {
+bool wownero_utils::is_valid_language(const std::string& language) {
   std::vector<std::string> languages;
   crypto::ElectrumWords::get_language_list(languages, false);
   std::vector<std::string>::iterator it = std::find(languages.begin(), languages.end(), language);
@@ -313,24 +313,24 @@ bool monero_utils::is_valid_language(const std::string& language) {
 }
 
 // TODO: this is unused
-std::shared_ptr<monero_block> monero_utils::cn_block_to_block(const cryptonote::block& cn_block) {
+std::shared_ptr<wownero_block> wownero_utils::cn_block_to_block(const cryptonote::block& cn_block) {
   cryptonote::block temp = cn_block;
   std::cout << cryptonote::obj_to_json_str(temp) << std::endl;
-  std::shared_ptr<monero_block> block = std::make_shared<monero_block>();
+  std::shared_ptr<wownero_block> block = std::make_shared<wownero_block>();
   block->m_major_version = cn_block.major_version;
   block->m_minor_version = cn_block.minor_version;
   block->m_timestamp = cn_block.timestamp;
   block->m_prev_hash = epee::string_tools::pod_to_hex(cn_block.prev_id);
   block->m_nonce = cn_block.nonce;
-  block->m_miner_tx = monero_utils::cn_tx_to_tx(cn_block.miner_tx);
+  block->m_miner_tx = wownero_utils::cn_tx_to_tx(cn_block.miner_tx);
   for (const crypto::hash& tx_hash : cn_block.tx_hashes) {
     block->m_tx_hashes.push_back(epee::string_tools::pod_to_hex(tx_hash));
   }
   return block;
 }
 
-std::shared_ptr<monero_tx> monero_utils::cn_tx_to_tx(const cryptonote::transaction& cn_tx, bool init_as_tx_wallet) {
-  std::shared_ptr<monero_tx> tx = init_as_tx_wallet ? std::make_shared<monero_tx_wallet>() : std::make_shared<monero_tx>();
+std::shared_ptr<wownero_tx> wownero_utils::cn_tx_to_tx(const cryptonote::transaction& cn_tx, bool init_as_tx_wallet) {
+  std::shared_ptr<wownero_tx> tx = init_as_tx_wallet ? std::make_shared<wownero_tx_wallet>() : std::make_shared<wownero_tx>();
   tx->m_version = cn_tx.version;
   tx->m_unlock_time = cn_tx.unlock_time;
   tx->m_hash = epee::string_tools::pod_to_hex(cn_tx.hash);
@@ -341,20 +341,20 @@ std::shared_ptr<monero_tx> monero_utils::cn_tx_to_tx(const cryptonote::transacti
     if (cnVin.which() != 0 && cnVin.which() != 3) throw std::runtime_error("Unsupported variant type");
     if (tx->m_is_miner_tx == boost::none) tx->m_is_miner_tx = cnVin.which() == 0;
     if (cnVin.which() != 3) continue; // only process txin_to_key of variant  TODO: support other types, like 0 "gen" which is miner tx?
-    std::shared_ptr<monero_output> input = init_as_tx_wallet ? std::make_shared<monero_output_wallet>() : std::make_shared<monero_output>();
+    std::shared_ptr<wownero_output> input = init_as_tx_wallet ? std::make_shared<wownero_output_wallet>() : std::make_shared<wownero_output>();
     input->m_tx = tx;
     tx->m_inputs.push_back(input);
     const txin_to_key& txin = boost::get<txin_to_key>(cnVin);
     input->m_amount = txin.amount;
     input->m_ring_output_indices = txin.key_offsets;
     crypto::key_image cnKeyImage = txin.k_image;
-    input->m_key_image = std::make_shared<monero_key_image>();
+    input->m_key_image = std::make_shared<wownero_key_image>();
     input->m_key_image.get()->m_hex = epee::string_tools::pod_to_hex(cnKeyImage);
   }
 
   // init outputs
   for (const tx_out& cnVout : cn_tx.vout) {
-    std::shared_ptr<monero_output> output = init_as_tx_wallet ? std::make_shared<monero_output_wallet>() : std::make_shared<monero_output>();
+    std::shared_ptr<wownero_output> output = init_as_tx_wallet ? std::make_shared<wownero_output_wallet>() : std::make_shared<wownero_output>();
     output->m_tx = tx;
     tx->m_outputs.push_back(output);
     output->m_amount = cnVout.amount;

@@ -52,11 +52,11 @@
 
 #pragma once
 
-#include "monero_daemon_model.h"
+#include "wownero_daemon_model.h"
 
 /**
  * Public library interface.
  */
-namespace monero {
+namespace wownero {
 
 }
